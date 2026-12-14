@@ -4,24 +4,32 @@ on:
   release:
     types: [published]
 
+# Published with npm trusted publishing: npm trades this job's OIDC token for
+# a short-lived publish credential and attaches a provenance statement, so the
+# repository keeps no npm token. The trusted publisher (this repository and
+# this workflow file) is configured in the package settings on npmjs.com.
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   publish:
     runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
         with:
-          node-version: 22.x
+          persist-credentials: false
+      # trusted publishing needs npm 11.5.1 or later, which Node 24 bundles
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
           registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: |
-          if [ "${{ github.event.release.prerelease }}" = "true" ]; then
-            npm publish --provenance --access public --tag beta
+          if [ "$PRERELEASE" = "true" ]; then
+            npm publish --access public --tag beta
           else
-            npm publish --provenance --access public
+            npm publish --access public
           fi
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
