@@ -4,6 +4,32 @@ What each release means for you, in prose. For the terse per-version list —
 which is also what the Homebridge UI shows under the plugin's changelog — see
 [CHANGELOG.md](CHANGELOG.md).
 
+### Version 2.0.0
+
+A maintenance and security release. It is a new major version for one
+reason only: **it needs Node.js 22.12 or later**. Nothing in your
+`config.json` needs to change, and your devices behave as before.
+
+Node.js 18 and 20 have reached end of life and no longer get security
+fixes, and the current Homebridge release, the Homebridge UI's plugin
+library and the JSONPath library this plugin uses have all moved on to
+Node.js 22. Homebridge 1.8 or later and Homebridge 2 are both still
+supported. If your Homebridge still runs on Node.js 18 or 20, keep 1.2.4
+until you upgrade Node.js.
+
+Every dependency has been updated, and `npm audit` again reports no known
+vulnerabilities. The MQTT library now pulls in WebSocket and IP address
+handling without the issues reported against their previous releases, and
+JSONPath expressions are evaluated by `jsonpath-plus` 11, which includes a
+security fix in how it evaluates filter expressions. Ordinary `topic$.path`
+expressions work as before; only a few unusual ones change, such as a slice
+ending at `0`, which now selects nothing rather than the whole array.
+
+Releases are now published straight from GitHub Actions with npm trusted
+publishing. No npm token is stored anywhere that could leak, and the npm
+page shows a provenance statement for each release, linking it to the
+exact commit and workflow that built it.
+
 ### Version 1.2.4
 
 A fix for valves, and for anything else with an on/off state whose `apply()`

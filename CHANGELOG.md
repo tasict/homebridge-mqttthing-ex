@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.0.0
+
+### Breaking
+
+- **Node.js 22.12 or later is now required** (Node.js 22, 24 or 26).
+  Node.js 18 and 20 are past end of life, and the current Homebridge release
+  and this plugin's own dependencies no longer support them. Homebridge 1.8
+  or later and 2.x are still supported, and `config.json` needs no changes.
+  On Node.js 18 or 20, stay on 1.2.4 until Node.js is upgraded.
+
+### Security
+
+- **Every dependency is updated, and `npm audit` reports no known
+  vulnerabilities on a fresh install.** `mqtt` 5.17 brings `ws` and
+  `ip-address` releases without the advisories reported against the
+  previous ones, `jsonpath-plus` 11.3 includes a security fix for nested
+  filter expressions, and `@homebridge/plugin-ui-utils` is at 2.3.
+- **Releases are published from GitHub Actions with npm trusted
+  publishing**, with no long-lived npm token, and every release carries a
+  provenance statement linking it to the commit and workflow that built it.
+
+### Changed
+
+- JSONPath expressions (`topic$.path`) are evaluated by `jsonpath-plus` 11.
+  Ordinary paths behave as before; a few edge cases changed, for example a
+  slice with an explicit end of `0` now selects nothing instead of the whole
+  array, and a filter may now use a bare `@`, as in `$.values[?(@>1)]`.
+- The settings screen is built with Preact 11 and Vite 8. It looks and
+  behaves the same.
+
 ## 1.2.4
 
 ### Fixed
