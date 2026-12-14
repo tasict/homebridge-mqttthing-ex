@@ -203,7 +203,7 @@ describe('codec integration', () => {
 
   it('delivers codec notify() through the property dispatch, bypassing decode', () => {
     const { ctx, dispatch } = makeCtx();
-    let notifyFn: ((property: string, message: unknown) => void) | null = null;
+    let notifyFn: ((property: string, message: unknown) => void) | undefined;
     // emulate client.init()'s notify wiring
     const notify = (property: string, message: unknown) => {
       const handlers = ctx.propDispatch[property];

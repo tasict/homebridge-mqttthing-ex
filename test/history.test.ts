@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import * as hapNodeJs from '@homebridge/hap-nodejs';
-import Aedes from 'aedes';
+import { Aedes } from 'aedes';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ThingContext } from '../src/hap/binding.js';
@@ -28,7 +28,7 @@ interface HistoryServiceLike {
   testCharacteristic(characteristic: unknown): boolean;
 }
 
-let broker: InstanceType<typeof Aedes>;
+let broker: Aedes;
 let server: net.Server;
 let port: number;
 let url: string;
@@ -38,7 +38,7 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mqttthing-history-'));
 const api = makeMockApi(tmpDir);
 
 beforeAll(async () => {
-  broker = new Aedes();
+  broker = await Aedes.createBroker();
   server = net.createServer(broker.handle);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   port = (server.address() as net.AddressInfo).port;

@@ -26,7 +26,7 @@ export const MAX_BLOCK_CHARS = 2_000_000;
  * @param {string} storagePath
  */
 export async function listCodecs(readdir, storagePath) {
-  let custom = [];
+  let custom;
   try {
     const entries = await readdir(storagePath, { withFileTypes: true });
     custom = entries
@@ -151,12 +151,12 @@ async function parseConfigFile(readFile, configPath) {
   try {
     raw = await readFile(configPath, 'utf8');
   } catch (e) {
-    throw new Error(`config.json could not be read: ${errorMessage(e)}. Refusing to touch it.`);
+    throw new Error(`config.json could not be read: ${errorMessage(e)}. Refusing to touch it.`, { cause: e });
   }
   try {
     return { config: JSON.parse(raw), raw };
   } catch (e) {
-    throw new Error(`config.json could not be parsed: ${errorMessage(e)}. Refusing to touch it.`);
+    throw new Error(`config.json could not be parsed: ${errorMessage(e)}. Refusing to touch it.`, { cause: e });
   }
 }
 

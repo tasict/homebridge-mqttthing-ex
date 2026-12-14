@@ -1,6 +1,6 @@
 import net from 'node:net';
 
-import Aedes from 'aedes';
+import { Aedes } from 'aedes';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ThingConfig } from '../src/config.js';
@@ -10,13 +10,13 @@ import { makeTopicDispatch } from '../src/mqtt/dispatch.js';
 import { publish, subscribe } from '../src/mqtt/wiring.js';
 import { makeTestLog, upstreamTestDir } from './helpers.js';
 
-let broker: InstanceType<typeof Aedes>;
+let broker: Aedes;
 let server: net.Server;
 let port: number;
 const contexts: MqttContext[] = [];
 
 beforeAll(async () => {
-  broker = new Aedes();
+  broker = await Aedes.createBroker();
   server = net.createServer(broker.handle);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   port = (server.address() as net.AddressInfo).port;

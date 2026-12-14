@@ -239,11 +239,10 @@ export function characteristics_RGBLight(thing: ThingContext, service: Service):
       let warmFactor = calcWhiteFactor(rgb, warmWhiteRGB);
       let coldFactor = calcWhiteFactor(rgb, coldWhiteRGB);
       // sum must be below 1
-      let whiteFactor = warmFactor + coldFactor;
+      const whiteFactor = warmFactor + coldFactor;
       if (whiteFactor > 1) {
         warmFactor = warmFactor / whiteFactor;
         coldFactor = coldFactor / whiteFactor;
-        whiteFactor = 1;
       }
       // manipulate RGB values
       rgb.ww = Math.floor(warmFactor * 255);

@@ -5,14 +5,14 @@ import net from 'node:net';
 import os from 'node:os';
 
 import * as hapNodeJs from '@homebridge/hap-nodejs';
-import Aedes from 'aedes';
+import { Aedes } from 'aedes';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { closeAccessories, makeAccessory, makeMockApi } from './hap-helpers.js';
 
 const { Service, Characteristic, ColorUtils, AdaptiveLightingController } = hapNodeJs;
 
-let broker: InstanceType<typeof Aedes>;
+let broker: Aedes;
 let server: net.Server;
 let port: number;
 let url: string;
@@ -21,7 +21,7 @@ const api = makeMockApi(os.tmpdir());
 const seen: Array<{ topic: string; payload: string }> = [];
 
 beforeAll(async () => {
-  broker = new Aedes();
+  broker = await Aedes.createBroker();
   broker.on('publish', (packet) => {
     if (!packet.topic.startsWith('$SYS')) {
       seen.push({ topic: packet.topic, payload: String(packet.payload) });

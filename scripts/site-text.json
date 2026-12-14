@@ -71,7 +71,7 @@
       ["Add a device", "Open the plugin settings, choose Add, pick the device type and enter your broker and topics. Test the connection right there."],
       ["Restart Homebridge", "The device appears in the Home app, ready for rooms, scenes and Siri."]
     ],
-    "start_note": "Requires Homebridge 1.8 or later (2.x supported) and Node.js 18.17 or later.",
+    "start_note": "Requires Homebridge 1.8 or later (2.x supported) and Node.js 22.12 or later.",
     "docs": "Full configuration reference",
     "support_h2": "Keep it free",
     "support_p": "The plugin has no ads and no paid version. If it keeps your devices talking to Apple Home, a boba or a small tip helps me keep up with new Homebridge releases and your bug reports.",
@@ -155,7 +155,7 @@
       ["加入裝置", "開啟外掛設定，選擇新增，挑選裝置類型，填入 broker 和主題，當場就能測試連線。"],
       ["重新啟動 Homebridge", "裝置會出現在「家庭」App 中，可以分配房間、加入場景，也能用 Siri 控制。"]
     ],
-    "start_note": "需要 Homebridge 1.8 以上（支援 2.x）與 Node.js 18.17 以上。",
+    "start_note": "需要 Homebridge 1.8 以上（支援 2.x）與 Node.js 22.12 以上。",
     "docs": "完整設定說明（英文）",
     "support_h2": "讓它維持免費",
     "support_p": "這個外掛沒有廣告，也沒有付費版。如果它讓你的裝置順利接上 Apple「家庭」，一杯珍奶或一點贊助，能幫我持續跟上 Homebridge 的新版本，也更快處理大家回報的問題。",
@@ -239,7 +239,7 @@
       ["デバイスを追加", "プラグイン設定を開いて追加を選び、デバイスのタイプを選んでブローカーとトピックを入力します。接続テストもその場でできます。"],
       ["Homebridge を再起動", "デバイスが「ホーム」App に現れ、部屋やシーン、Siri で使えるようになります。"]
     ],
-    "start_note": "Homebridge 1.8 以降（2.x 対応）と Node.js 18.17 以降が必要です。",
+    "start_note": "Homebridge 1.8 以降（2.x 対応）と Node.js 22.12 以降が必要です。",
     "docs": "設定項目の詳しい説明（英語）",
     "support_h2": "無料のままで続けるために",
     "support_p": "このプラグインには広告も有料版もありません。デバイスが Apple「ホーム」とうまくつながっていたら、タピオカ 1 杯や少しのご支援が、Homebridge の新バージョンへの対応や不具合報告への対応を続ける力になります。",

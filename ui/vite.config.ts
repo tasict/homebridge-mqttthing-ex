@@ -51,9 +51,11 @@ function inlineFragment(): Plugin {
 
 export default defineConfig({
   root: uiDir,
-  esbuild: {
-    jsx: 'automatic',
-    jsxImportSource: 'preact',
+  oxc: {
+    jsx: {
+      runtime: 'automatic',
+      importSource: 'preact',
+    },
   },
   build: {
     outDir,
@@ -61,7 +63,7 @@ export default defineConfig({
     target: 'es2020',
     sourcemap: false,
     cssCodeSplit: false,
-    rollupOptions: {
+    rolldownOptions: {
       input: fileURLToPath(new URL('./src/main.tsx', import.meta.url)),
       output: {
         entryFileNames: 'bundle.js',

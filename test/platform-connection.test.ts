@@ -2,14 +2,14 @@ import net from 'node:net';
 import os from 'node:os';
 
 import * as hapNodeJs from '@homebridge/hap-nodejs';
-import Aedes from 'aedes';
+import { Aedes } from 'aedes';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { closePlatforms, makePlatform, makePlatformApi, waitFor, type PlatformHarness } from './hap-helpers.js';
 
 const { Characteristic, Service } = hapNodeJs;
 
-let broker: InstanceType<typeof Aedes>;
+let broker: Aedes;
 let server: net.Server;
 let url: string;
 
@@ -18,7 +18,7 @@ const seen: Array<{ topic: string; payload: string; retain: boolean }> = [];
 const subscribed: string[] = [];
 
 beforeAll(async () => {
-  broker = new Aedes();
+  broker = await Aedes.createBroker();
   broker.on('client', (client) => clientIds.push(client.id));
   broker.on('publish', (packet) => {
     if (!packet.topic.startsWith('$SYS')) {
