@@ -208,7 +208,14 @@ export function createDispatchingClient(
     const handlers = handlersFor(dispatch, topic);
     if (handlers.length > 0) {
       for (let i = 0; i < handlers.length; i++) {
-        handlers[i](topic, message);
+        // A payload that is not the JSON a JSONPath topic expects, or a codec
+        // that throws, costs this one message: left to escape from the event
+        // handler, the exception would stop Homebridge.
+        try {
+          handlers[i](topic, message);
+        } catch (ex) {
+          log.error('Failed to handle message received on topic [' + topic + ']: ' + ex);
+        }
       }
     } else {
       log('Warning: No MQTT dispatch handler for topic [' + topic + ']');

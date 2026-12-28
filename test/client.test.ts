@@ -1,7 +1,7 @@
 import net from 'node:net';
 
 import { Aedes } from 'aedes';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ThingConfig } from '../src/config.js';
 import { init } from '../src/mqtt/client.js';
@@ -79,6 +79,33 @@ describe('mqtt client init (against a real broker)', () => {
     );
     await new Promise((r) => setTimeout(r, 200));
     expect(received).toEqual(['hello']);
+  });
+
+  it('survives a handler that throws and still delivers to the others', async () => {
+    const { ctx, messages } = makeLiveCtx();
+    await waitForConnect(ctx);
+
+    const jsonValues: unknown[] = [];
+    const rawValues: string[] = [];
+    const subscribed = new Promise<void>((resolve) => {
+      broker.once('subscribe', () => resolve());
+    });
+    // same topic twice: the JSONPath handler throws on a non-JSON payload
+    subscribe(ctx, 'itest/json$.a', 'json', (_t, m) => jsonValues.push(m));
+    subscribe(ctx, 'itest/json', 'raw', (_t, m) => rawValues.push(String(m)));
+    await subscribed;
+
+    for (const payload of ['not json', '{"a":1}']) {
+      await new Promise<void>((resolve, reject) => {
+        broker.publish(
+          { topic: 'itest/json', payload: Buffer.from(payload), qos: 0, retain: false, cmd: 'publish', dup: false },
+          (err) => (err ? reject(err) : resolve()),
+        );
+      });
+    }
+    await vi.waitFor(() => expect(rawValues).toEqual(['not json', '{"a":1}']));
+    expect(jsonValues).toEqual([1]);
+    expect(messages.some((m) => m.startsWith('ERROR: Failed to handle message received on topic [itest/json]'))).toBe(true);
   });
 
   it('publishes end-to-end with mqttPubOptions', async () => {

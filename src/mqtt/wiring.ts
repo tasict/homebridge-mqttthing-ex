@@ -204,8 +204,10 @@ export function publish(ctx: MqttContext, topicSpec: TopicSpec | undefined, prop
     extendedTopic = topicSpec;
     topic = extendedTopic.topic;
     if (Object.prototype.hasOwnProperty.call(extendedTopic, 'apply')) {
-      const applyFn = Function('message', 'state', extendedTopic.apply as string);
       try {
+        // compiled inside the try: a syntax error must not escape, as publish()
+        // also runs from timers, where nothing would catch it
+        const applyFn = Function('message', 'state', extendedTopic.apply as string);
         message = applyFn(message, getApplyState(ctx, property));
       } catch (ex) {
         log(
@@ -230,7 +232,13 @@ export function publish(ctx: MqttContext, topicSpec: TopicSpec | undefined, prop
   const codecEncode = getCodecFunction(codec, property, 'encode');
   if (codecEncode) {
     // send through codec's encode function
-    const encoded = codecEncode(message, { topic, property, extendedTopic }, publishImpl);
+    let encoded: unknown;
+    try {
+      encoded = codecEncode(message, { topic, property, extendedTopic }, publishImpl);
+    } catch (ex) {
+      log.error('Codec encode() failed for topic ' + topic + ' with message ' + message + ' - ' + ex);
+      return; // stop publish
+    }
     if (encoded !== undefined) {
       publishImpl(encoded);
     }

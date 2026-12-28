@@ -40,6 +40,25 @@ describe('publish pipeline', () => {
     expect(messages.some((m) => m.includes('failed for topic t'))).toBe(true);
   });
 
+  it('logs an apply() with a syntax error instead of throwing', () => {
+    const { ctx, published, messages } = makeCtx();
+    expect(() => publish(ctx, { topic: 't', apply: 'return JSON.parse(message' }, 'p', 1)).not.toThrow();
+    expect(published).toHaveLength(0);
+    expect(messages.some((m) => m.includes('failed for topic t') && m.includes('SyntaxError'))).toBe(true);
+  });
+
+  it('logs a codec encode() that throws instead of throwing', () => {
+    const { ctx, published, messages } = makeCtx();
+    ctx.codec = {
+      encode: () => {
+        throw new Error('nope');
+      },
+    };
+    expect(() => publish(ctx, 't', 'p', 1)).not.toThrow();
+    expect(published).toHaveLength(0);
+    expect(messages.some((m) => m.startsWith('ERROR: Codec encode() failed for topic t'))).toBe(true);
+  });
+
   it('keeps per-property apply state with shared global', () => {
     const { ctx, published } = makeCtx();
     const spec = { topic: 't', apply: 'state.n = (state.n || 0) + 1; state.global.total = (state.global.total || 0) + 1; return state.n;' };
