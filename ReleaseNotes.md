@@ -4,6 +4,21 @@ What each release means for you, in prose. For the terse per-version list —
 which is also what the Homebridge UI shows under the plugin's changelog — see
 [CHANGELOG.md](CHANGELOG.md).
 
+### Version 2.0.1
+
+A stability fix, recommended for everyone who uses JSONPath topics, codecs or
+`apply()` functions. Nothing in your `config.json` needs to change.
+
+A topic such as `sensor/state$.temperature` expects JSON. If anything else
+arrived on it, such as an empty message or plain text, the error was not
+caught and Homebridge stopped. A codec that failed while decoding a message
+did the same. Now the error is logged with the topic it came from, that one
+message is skipped, and everything else carries on.
+
+The same goes for messages on their way out: a typing mistake in an `apply()`
+function, or a codec that fails while encoding, could stop Homebridge when a
+device was controlled. It is now logged, and that message is not sent.
+
 ### Version 2.0.0
 
 A maintenance and security release. It is a new major version for one

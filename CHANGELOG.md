@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+
+- **A message that is not valid JSON, received on a topic with a JSONPath
+  expression (`topic$.path`), stopped Homebridge**, and so did a codec whose
+  `decode()` threw. The error is now logged and only that message is skipped.
+- A syntax error in the `apply()` of a topic being published to, or a codec
+  whose `encode()` threw, could stop Homebridge as well. It is now logged and
+  nothing is published.
+
 ## 2.0.0
 
 ### Breaking
