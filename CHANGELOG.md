@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.1.3
+
+### Changed
+
+- The README shows the *Certified by Homebridge* badge, and explains what a child
+  bridge means for moving accessories to platform mode.
+
+### Fixed
+
+- **The settings page let you move an accessory from the main bridge into a
+  platform that runs in a child bridge**, and said that nothing would have to be
+  paired again. To HomeKit it was a new accessory there, without its room, scenes
+  and automations. The page now refuses this move and says why.
+- The warning about a device that is configured as an accessory and as a platform
+  device said that Homebridge skips one of them. If the two run on different
+  bridges, both are in HomeKit, and the warning now says so.
+
 ## 2.1.2
 
 ### Changed

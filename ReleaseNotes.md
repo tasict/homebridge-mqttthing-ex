@@ -4,6 +4,23 @@ What each release means for you, in prose. For the terse per-version list —
 which is also what the Homebridge UI shows under the plugin's changelog — see
 [CHANGELOG.md](CHANGELOG.md).
 
+### Version 2.1.3
+
+The plugin is now [Certified by Homebridge](https://github.com/homebridge/plugins/wiki/Certified-by-Homebridge).
+Nothing changes for your accessories, and nothing in your `config.json` needs to
+change.
+
+**Moving an accessory to platform mode is refused if the platform runs in a child
+bridge.** Every bridge is paired separately in HomeKit, so an accessory that
+changes to another bridge is a new one there, without its room, scenes and
+automations. The settings page used to allow this move and promised the opposite.
+It already refused to move accessories that have a child bridge of their own.
+Moves without a child bridge keep everything, as before.
+
+**A device that is configured twice, on two different bridges, is reported
+correctly.** The warning said that one of the two is skipped, but HomeKit gets
+both.
+
 ### Version 2.1.2
 
 The Home app no longer shows a state that nobody has confirmed. Nothing in your
