@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +26,42 @@ export function makeTestLog(): TestLog {
   log.warn = (message: string) => messages.push('WARN: ' + message);
   log.error = (message: string) => messages.push('ERROR: ' + message);
   return { log, messages };
+}
+
+/** An MQTT client whose connection the test controls. */
+export class FakeClient extends EventEmitter {
+  connected = false;
+  published: string[] = [];
+  removed: number[] = [];
+  acks = new Map<number, () => void>();
+  private lastId = 0;
+
+  publish(topic: string, message: string, options: { qos?: number }, ack?: () => void): void {
+    this.published.push(`${topic}=${message}`);
+    if (options.qos) {
+      this.acks.set(++this.lastId, ack!);
+    }
+  }
+  subscribe(): void {}
+  end(): void {}
+  getLastMessageId(): number {
+    return this.lastId;
+  }
+  removeOutgoingMessage(id: number): void {
+    this.removed.push(id);
+  }
+
+  connect(): void {
+    this.connected = true;
+    this.emit('connect');
+  }
+  disconnect(): void {
+    this.connected = false;
+    this.emit('close');
+  }
+  receive(topic: string, message: string): void {
+    this.emit('message', topic, Buffer.from(message), {});
+  }
 }
 
 export interface PublishedMessage {
@@ -95,7 +132,7 @@ export function makeCtx(config: Partial<ThingConfig> = {}): TestCtx {
   }
   if (fullConfig.publishMinIntervalms) {
     ctx.publishQueue = new PublishQueue(
-      (topic, message, issuedAt) => rawSend(ctx, topic, message, issuedAt),
+      (topic, message, command) => rawSend(ctx, topic, message, command),
       fullConfig.publishMinIntervalms,
       fullConfig.publishQueueLimit ?? 1000,
       fullConfig.publishCoalesce !== false,

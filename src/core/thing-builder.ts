@@ -100,14 +100,14 @@ export function publishStartPub(ctx: MqttContext, config: ThingConfig): void {
     // new format - [ { topic: x, message: y }, ... ]
     for (const entry of config.startPub) {
       if (entry.topic) {
-        mqttPublish(ctx, entry.topic, 'startPub', entry.message || '', NEVER_EXPIRES);
+        mqttPublish(ctx, entry.topic, 'startPub', entry.message || '', { issuedAt: NEVER_EXPIRES });
       }
     }
   } else {
     // old format - object of topic->message
     for (const topic in config.startPub) {
       if (Object.prototype.hasOwnProperty.call(config.startPub, topic)) {
-        mqttPublish(ctx, topic, 'startPub', config.startPub[topic], NEVER_EXPIRES);
+        mqttPublish(ctx, topic, 'startPub', config.startPub[topic], { issuedAt: NEVER_EXPIRES });
       }
     }
   }

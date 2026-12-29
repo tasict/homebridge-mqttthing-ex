@@ -13,13 +13,39 @@ export const COMMAND_EXPIRY_MS = 5000;
 /** `issuedAt` of a message that waits for the broker as long as it takes. */
 export const NEVER_EXPIRES = Infinity;
 
+/** Something to publish, and what to do once its fate is known. */
+export interface Command {
+  /** When the command was given, which may be well before it is sent. */
+  issuedAt: number;
+  onDelivered?(): void;
+  /** The command was not carried out: it was dropped, or could not be encoded. */
+  onDropped?(): void;
+}
+
+/** For a message that carries out an earlier command as well. */
+export function mergeCommands(earlier: Command, latest: Command): Command {
+  return {
+    issuedAt: latest.issuedAt,
+    onDelivered: () => {
+      earlier.onDelivered?.();
+      latest.onDelivered?.();
+    },
+    onDropped: () => {
+      earlier.onDropped?.();
+      latest.onDropped?.();
+    },
+  };
+}
+
 export interface OutgoingMessage {
   topic: string;
   message: string;
   options: IClientPublishOptions;
-  /** When the command was given, which may be well before it gets here. */
   issuedAt: number;
-  onSend(): void;
+  /** Called just before sending. Returns false if there is no need to send. */
+  onSend(): boolean;
+  /** Sent, and with QoS 1 or 2 also acknowledged. */
+  onDelivered(): void;
   onDrop(): void;
 }
 
@@ -70,18 +96,25 @@ export class Outbox {
   }
 
   private publish(message: OutgoingMessage): void {
-    message.onSend();
     const { topic, options } = message;
+    if (!message.onSend()) {
+      message.onDelivered();
+      return;
+    }
     if (!options.qos) {
       this.client.publish(topic, message.message, options);
+      message.onDelivered();
       return;
     }
     let id: number | undefined;
     let settled = false;
-    this.client.publish(topic, message.message, options, () => {
+    this.client.publish(topic, message.message, options, (error) => {
       settled = true;
       if (id !== undefined) {
         this.unacknowledged.delete(id);
+      }
+      if (!error) {
+        message.onDelivered();
       }
     });
     if (!settled) {

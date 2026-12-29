@@ -1,5 +1,3 @@
-import { EventEmitter } from 'node:events';
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThingConfig } from '../src/config.js';
@@ -7,39 +5,7 @@ import { publishStartPub } from '../src/core/thing-builder.js';
 import { makeConfirmedPublisher } from '../src/mqtt/confirmation.js';
 import { COMMAND_EXPIRY_MS, NEVER_EXPIRES, Outbox, type OutgoingMessage } from '../src/mqtt/outbox.js';
 import { publish } from '../src/mqtt/wiring.js';
-import { makeCtx } from './helpers.js';
-
-/** An MQTT client whose connection the test controls. */
-class FakeClient extends EventEmitter {
-  connected = false;
-  published: string[] = [];
-  removed: number[] = [];
-  acks = new Map<number, () => void>();
-  private lastId = 0;
-
-  publish(topic: string, message: string, options: { qos?: number }, ack?: () => void): void {
-    this.published.push(`${topic}=${message}`);
-    if (options.qos) {
-      this.acks.set(++this.lastId, ack!);
-    }
-  }
-  subscribe(): void {}
-  getLastMessageId(): number {
-    return this.lastId;
-  }
-  removeOutgoingMessage(id: number): void {
-    this.removed.push(id);
-  }
-
-  connect(): void {
-    this.connected = true;
-    this.emit('connect');
-  }
-  disconnect(): void {
-    this.connected = false;
-    this.emit('close');
-  }
-}
+import { FakeClient, makeCtx } from './helpers.js';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -49,17 +15,19 @@ describe('Outbox', () => {
     const client = new FakeClient();
     const outbox = new Outbox(client as never);
     const dropped: string[] = [];
+    const delivered: string[] = [];
     const send = (message: string, extra: Partial<OutgoingMessage> = {}) =>
       outbox.send({
         topic: 't',
         message,
         options: {},
         issuedAt: Date.now(),
-        onSend: () => {},
+        onSend: () => true,
+        onDelivered: () => delivered.push(message),
         onDrop: () => dropped.push(message),
         ...extra,
       });
-    return { client, send, dropped };
+    return { client, send, dropped, delivered };
   }
 
   it('sends at once while connected', () => {
@@ -202,6 +170,19 @@ describe('publishing while the broker is away', () => {
     publish(ctx, 'sw/set', 'on', 'true');
     publish(ctx, 'sw/set', 'on', 'true');
     expect(client.published).toEqual(['sw/set=true']);
+  });
+
+  it('does not collect commands that a codec never publishes', () => {
+    const { ctx, client } = makeOfflineCtx();
+    client.connect();
+    ctx.codec = { encode: () => undefined };
+    const onDelivered = vi.fn();
+    for (let i = 0; i < 100; i++) {
+      publish(ctx, 'sw/set', 'on', 'true', { issuedAt: Date.now(), onDelivered });
+      vi.advanceTimersByTime(1000);
+    }
+    expect(ctx.encoded!['sw/set'].length).toBeLessThanOrEqual(COMMAND_EXPIRY_MS / 1000);
+    expect(onDelivered.mock.calls.length + ctx.encoded!['sw/set'].length).toBe(100);
   });
 
   it('drops commands that were waiting in the publish queue', () => {

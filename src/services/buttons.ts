@@ -84,7 +84,7 @@ export function characteristic_Brightness(thing: ThingContext, service: Service)
       if (!config.topics?.setOn && !state.on) {
         bri = 0;
       }
-      thing.publish(config.topics?.setBrightness, 'brightness', bri);
+      thing.publishCombined(config.topics?.setBrightness, 'brightness', bri);
     };
 
     const publish = () => thing.throttledCall(publishNow, 'brightness_pub', 20);
@@ -92,7 +92,7 @@ export function characteristic_Brightness(thing: ThingContext, service: Service)
     // Brightness characteristic
     addCharacteristic(thing, service, 'brightness', hap.Characteristic.Brightness, 0, () => {
       if ((state.brightness as number) > 0 && !state.on) {
-        state.on = true;
+        thing.commands.set('on', true);
       }
       publish();
     });
@@ -100,7 +100,7 @@ export function characteristic_Brightness(thing: ThingContext, service: Service)
     // On Characteristic
     addCharacteristic(thing, service, 'on', hap.Characteristic.On, false, () => {
       if (state.on && state.brightness == 0) {
-        state.brightness = 100;
+        thing.commands.set('brightness', 100);
       }
       publish();
     });

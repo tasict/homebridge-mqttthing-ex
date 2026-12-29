@@ -1,9 +1,10 @@
 // Confirmed publisher, ported from upstream libs/mqttlib.js:380-454.
 import type { TopicSpec } from '../config.js';
 import type { MqttContext } from './context.js';
+import type { Command } from './outbox.js';
 import { publish, subscribe } from './wiring.js';
 
-export type Publisher = (message: unknown, issuedAt?: number) => void;
+export type Publisher = (message: unknown, command?: Command) => void;
 
 /**
  * Returns a publishing function. When confirmation is enabled
@@ -30,8 +31,8 @@ export function makeConfirmedPublisher(
   // if confirmation isn't being used, just return a simple publishing function
   if (!config.confirmationPeriodms || !getTopic || !makeConfirmed) {
     // no confirmation - return generic publishing function
-    return (message, issuedAt) => {
-      publish(ctx, setTopic, property, message, issuedAt);
+    return (message, command) => {
+      publish(ctx, setTopic, property, message, command);
     };
   }
 
@@ -55,7 +56,7 @@ export function makeConfirmedPublisher(
   });
 
   // return enhanced publishing function
-  return (message, issuedAt = Date.now()) => {
+  return (message, command = { issuedAt: Date.now() }) => {
     // clear any existing confirmation timer
     if (timer) {
       clearTimeout(timer);
@@ -92,7 +93,7 @@ export function makeConfirmedPublisher(
 
       // publish; a retry is still the original command, so it keeps its age
       expected = message;
-      publish(ctx, setTopic, property, message, issuedAt);
+      publish(ctx, setTopic, property, message, command);
     };
 
     // initialise retry counter

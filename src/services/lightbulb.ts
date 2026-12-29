@@ -73,8 +73,12 @@ export function characteristics_HSVLight(thing: ThingContext, service: Service):
     }
     const msg = `${state.hue},${state.sat},${bri}`;
     if (msg != lastpubmsg) {
-      thing.publish(config.topics?.setHSV, 'HSV', msg);
       lastpubmsg = msg;
+      thing.publishCombined(config.topics?.setHSV, 'HSV', msg, () => {
+        lastpubmsg = ''; // not sent: asking for the same colour again must publish it
+      });
+    } else {
+      thing.commands.unchanged();
     }
   }
 
@@ -87,7 +91,7 @@ export function characteristics_HSVLight(thing: ThingContext, service: Service):
   } else {
     addCharacteristic(thing, service, 'on', hap.Characteristic.On, false, function () {
       if (state.on && state.bri == 0) {
-        state.bri = 100;
+        thing.commands.set('bri', 100);
       }
       publish();
     });
@@ -96,7 +100,7 @@ export function characteristics_HSVLight(thing: ThingContext, service: Service):
   addCharacteristic(thing, service, 'sat', hap.Characteristic.Saturation, 0, publish);
   addCharacteristic(thing, service, 'bri', hap.Characteristic.Brightness, 100, function () {
     if ((state.bri as number) > 0 && !state.on) {
-      state.on = true;
+      thing.commands.set('on', true);
     }
     publish();
   });
@@ -159,12 +163,13 @@ export function characteristics_HSVLight(thing: ThingContext, service: Service):
 function addAdaptiveColourListener(thing: ThingContext, property: string, publish: () => void, eventName?: string): void {
   const { state } = thing;
   thing.adaptiveLightingEmitter.addListener(eventName ?? property, (value: number, fromAdaptiveLighting?: boolean) => {
-    state[property] = value;
     // F2 (upstream #431): don't publish colour while the light is off when
     // the change is driven by the adaptive lighting controller
     if (fromAdaptiveLighting && !state.on) {
+      state[property] = value;
       return;
     }
+    thing.commands.set(property, value);
     publish();
   });
 }
@@ -277,8 +282,8 @@ export function characteristics_RGBLight(thing: ThingContext, service: Service):
       }
 
       // store white state
-      state.warmWhite = rgb.ww;
-      state.coldWhite = rgb.cw;
+      thing.commands.set('warmWhite', rgb.ww);
+      thing.commands.set('coldWhite', rgb.cw);
     } else if (whiteSep || whiteComp) {
       // remove common component from red, green and blue to white
       const min = Math.min(rgb.r, rgb.g, rgb.b);
@@ -287,11 +292,11 @@ export function characteristics_RGBLight(thing: ThingContext, service: Service):
       rgb.g -= min;
       rgb.b -= min;
 
-      state.white = rgb.w;
+      thing.commands.set('white', rgb.w);
     }
-    state.red = rgb.r;
-    state.green = rgb.g;
-    state.blue = rgb.b;
+    thing.commands.set('red', rgb.r);
+    thing.commands.set('green', rgb.g);
+    thing.commands.set('blue', rgb.b);
 
     let msg: string;
     if (hexPrefix == null) {
@@ -320,13 +325,16 @@ export function characteristics_RGBLight(thing: ThingContext, service: Service):
       }
     }
     if (msg != lastpubmsg) {
-      thing.publish(setTopic, property, msg);
       lastpubmsg = msg;
+      thing.publishCombined(setTopic, property, msg, () => {
+        lastpubmsg = ''; // not sent: asking for the same colour again must publish it
+      });
     }
 
     if (whiteSep) {
-      thing.publish(config.topics?.setWhite, 'white', rgb.w);
+      thing.publishCombined(config.topics?.setWhite, 'white', rgb.w);
     }
+    thing.commands.unchanged(); // what neither message was needed for
   }
 
   // hold off before publishing to ensure that all updated properties are collected first
@@ -339,7 +347,7 @@ export function characteristics_RGBLight(thing: ThingContext, service: Service):
   } else {
     addCharacteristic(thing, service, 'on', hap.Characteristic.On, false, function () {
       if (state.on && state.bri == 0) {
-        state.bri = 100;
+        thing.commands.set('bri', 100);
       }
       publish();
     });
@@ -348,7 +356,7 @@ export function characteristics_RGBLight(thing: ThingContext, service: Service):
   addCharacteristic(thing, service, 'sat', hap.Characteristic.Saturation, 0, publish);
   addCharacteristic(thing, service, 'bri', hap.Characteristic.Brightness, 100, function () {
     if ((state.bri as number) > 0 && !state.on) {
-      state.on = true;
+      thing.commands.set('on', true);
     }
 
     publish();
@@ -511,19 +519,19 @@ export function characteristics_WhiteLight(thing: ThingContext, service: Service
     } else {
       msg = hexPrefix + toHex(white);
     }
-    thing.publish(config.topics?.setWhite, 'white', msg);
+    thing.publishCombined(config.topics?.setWhite, 'white', msg);
   }
 
   addCharacteristic(thing, service, 'on', hap.Characteristic.On, false, function () {
     if (state.on && state.bri == 0) {
-      state.bri = 100;
+      thing.commands.set('bri', 100);
     }
     publish();
   });
 
   addCharacteristic(thing, service, 'bri', hap.Characteristic.Brightness, 100, function () {
     if ((state.bri as number) > 0 && !state.on) {
-      state.on = true;
+      thing.commands.set('on', true);
     }
 
     publish();
@@ -619,14 +627,15 @@ export function characteristic_ColorTemperature(thing: ThingContext, service: Se
 
   const charac = service.getCharacteristic(hap.Characteristic.ColorTemperature);
   charac.onSet((value, context) => {
-    state.colorTemperature = value;
     // F2 (upstream #431): the adaptive lighting controller (AUTOMATIC mode)
     // writes ColorTemperature on every transition step; while the light is
     // off those writes must not be published, as many devices treat any
     // colour command as a power-on. Direct HomeKit writes always publish.
     if (isAdaptiveLightingWrite(thing, context) && !state.on) {
+      state.colorTemperature = value;
       return;
     }
+    thing.commands.set('colorTemperature', value);
     thing.publish(config.topics?.setColorTemperature, 'colorTemperature', value);
   });
 
@@ -638,7 +647,7 @@ export function characteristic_ColorTemperature(thing: ThingContext, service: Se
 // 'Internal' Characteristic.ColorTemperature for adaptive lighting
 // implementation (upstream index.js:1441)
 export function characteristic_ColorTemperature_Internal(thing: ThingContext, service: Service): void {
-  const { state, hap } = thing;
+  const { hap } = thing;
   // F1 (upstream #567 #552 #617 #686): the initial value 140 is pushed with
   // updateValue() inside integerCharacteristic(), so unlike upstream the
   // set handler below does NOT run during construction and nothing is
@@ -652,7 +661,6 @@ export function characteristic_ColorTemperature_Internal(thing: ThingContext, se
   // the F2 publish suppression in the hue/saturation listeners.
   const charac = service.getCharacteristic(hap.Characteristic.ColorTemperature);
   charac.onSet((value, context) => {
-    state.colorTemperature = value;
     const fromAdaptiveLighting = isAdaptiveLightingWrite(thing, context);
     // update saturation and hue to match
     const calc = hap.ColorUtils.colorTemperatureToHueAndSaturation(value as number);
@@ -660,6 +668,8 @@ export function characteristic_ColorTemperature_Internal(thing: ThingContext, se
     service.getCharacteristic(hap.Characteristic.Hue).updateValue(calc.hue);
     thing.adaptiveLightingEmitter.emit('saturation', calc.saturation, fromAdaptiveLighting);
     thing.adaptiveLightingEmitter.emit('hue', calc.hue, fromAdaptiveLighting);
+    // there is no topic for the temperature itself: it is sent as a hue
+    thing.commands.follow('colorTemperature', value, 'hue');
   });
 
   if (thing.supportAdaptiveLighting()) {

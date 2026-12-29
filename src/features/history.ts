@@ -368,6 +368,7 @@ export function history_ContactSensorState(thing: ThingContext, historySvc: Fake
     addCharacteristic(thing, service, 'timesOpened', eve.Characteristics.TimesOpened, cnt);
     historySvc.addOptionalCharacteristic(eve.Characteristics.ResetTotal); // to avoid warnings
     addCharacteristic(thing, historySvc, 'resetTotal', eve.Characteristics.ResetTotal, res, () => {
+      thing.commands.settle('resetTotal'); // nothing is published
       state.timesOpened = 0; // reset counter
       service.updateCharacteristic(eve.Characteristics.TimesOpened, 0);
       writeCounterFile();
@@ -422,6 +423,7 @@ export function history_PowerConsumption(thing: ThingContext, historySvc: Fakega
       addCharacteristic(thing, service, 'totalConsumption', eve.Characteristics.TotalConsumption, cnt);
       historySvc.addOptionalCharacteristic(eve.Characteristics.ResetTotal); // to avoid warnings
       addCharacteristic(thing, historySvc, 'resetTotal', eve.Characteristics.ResetTotal, res, () => {
+        thing.commands.settle('resetTotal'); // nothing is published
         state.totalConsumption = 0; // reset counter
         service.updateCharacteristic(eve.Characteristics.TotalConsumption, 0);
         writeCounterFile();

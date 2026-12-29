@@ -1,6 +1,6 @@
 // irrigationSystem accessory type.
 // Ported from upstream index.js dispatch branch (3422-3458).
-import type { Service } from 'homebridge';
+import type { Characteristic as BoundCharacteristic, Service } from 'homebridge';
 
 import {
   addCharacteristic,
@@ -13,6 +13,7 @@ import {
   characteristic_InUse,
   type SubServiceConfig,
 } from './controls.js';
+import type { TopicSpec } from '../config.js';
 import { registerServiceType } from './registry.js';
 import { characteristic_StatusFault } from './shared.js';
 
@@ -48,6 +49,7 @@ function characteristic_SetDuration(thing: ThingContext, service: Service, subId
   if (!topic_setDuration) {
     /* no topic specified, but property is still created internally */
     addCharacteristic(thing, service, property_setDuration, hap.Characteristic.SetDuration, initialValue, () => {
+      thing.commands.settle(property_setDuration); // nothing is published
       // upstream logs at debug level; the homebridge logger provides debug()
       (log as unknown as { debug?: (message: string) => void }).debug?.(
         'set "' + property_setDuration + '" to ' + state[property_setDuration] + 's.',
@@ -206,7 +208,7 @@ function characteristic_ValveType(thing: ThingContext, service: Service, valveTy
 }
 
 // (upstream index.js:2526)
-function linkIrrigationCharacteristics(thing: ThingContext, service: Service, valveSvc: Service, subIdx: number): void {
+function linkIrrigationCharacteristics(thing: ThingContext, service: Service, valveSvc: Service, subIdx: number, zone: SubServiceConfig): void {
   const { config, hap, state } = thing;
   const { Characteristic } = hap;
   service.addLinkedService(valveSvc);
@@ -215,12 +217,34 @@ function linkIrrigationCharacteristics(thing: ThingContext, service: Service, va
   const valveActive = valveSvc.getCharacteristic(Characteristic.Active)!;
   const valveInUse = valveSvc.getCharacteristic(Characteristic.InUse)!;
 
+  // Changes one side because the other one changed. The device is told if there
+  // is a topic for it, otherwise it follows whatever becomes of the other side.
+  // Nothing must follow from taking back dropped commands: both were restored.
+  const setActive = (
+    target: BoundCharacteristic,
+    property: string,
+    source: string,
+    topic: TopicSpec | undefined,
+    value: boolean,
+    reason: string,
+  ) => {
+    if (topic) {
+      thing.commands.set(property, value);
+    } else {
+      thing.commands.follow(property, value, source);
+    }
+    target.setValue(value ? Characteristic.Active.ACTIVE : Characteristic.Active.INACTIVE, reason);
+  };
+  const valveProperty = 'active-' + subIdx;
+
   // if valve is active, main service must also be active
   // if none of the valves is active, main service should be deactivated (except with config.noAutoInactive)
   valveActive.on('change', (obj) => {
+    if (thing.commands.undoing) {
+      return;
+    }
     if (obj.newValue == Characteristic.Active.ACTIVE && !state.active) {
-      state.active = true;
-      mainActive.setValue(Characteristic.Active.ACTIVE, 'valve activated');
+      setActive(mainActive, 'active', valveProperty, config.topics?.setActive, true, 'valve activated');
     } else if (obj.newValue == Characteristic.Active.INACTIVE && !config.noAutoInactive) {
       let mainActiveValue = false;
       for (const prop of state.activePropertyList as string[]) {
@@ -230,17 +254,15 @@ function linkIrrigationCharacteristics(thing: ThingContext, service: Service, va
         }
       }
       if (!mainActiveValue && state.active) {
-        state.active = false;
-        mainActive.setValue(Characteristic.Active.INACTIVE, 'all valves inactive');
+        setActive(mainActive, 'active', valveProperty, config.topics?.setActive, false, 'all valves inactive');
       }
     }
   });
 
   // if main service is set to inactive, valves should also be inactive
   mainActive.on('change', (obj) => {
-    if (obj.newValue == Characteristic.Active.INACTIVE && state['active-' + subIdx]) {
-      state['active-' + subIdx] = false;
-      valveActive.setValue(Characteristic.Active.INACTIVE, 'main off');
+    if (!thing.commands.undoing && obj.newValue == Characteristic.Active.INACTIVE && state[valveProperty]) {
+      setActive(valveActive, valveProperty, 'active', zone.topics.setActive, false, 'main off');
     }
   });
 
@@ -314,7 +336,7 @@ registerServiceType('irrigationSystem', (thing) => {
         // but the characteristic is bound to the main config's topic
         characteristic_StatusFault(thing, valveSvc);
       }
-      linkIrrigationCharacteristics(thing, service, valveSvc, zoneId); // valveSvc must be linked to main service
+      linkIrrigationCharacteristics(thing, service, valveSvc, zoneId, zone); // valveSvc must be linked to main service
       services.push(valveSvc);
     });
   }

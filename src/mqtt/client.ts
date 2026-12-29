@@ -53,7 +53,7 @@ export function initDeviceContext(ctx: MqttContext): void {
   // outbound publish queue (mqttthing-ex device protection; opt-in)
   if (config.publishMinIntervalms) {
     ctx.publishQueue = new PublishQueue(
-      (topic, message, issuedAt) => rawSend(ctx, topic, message, issuedAt),
+      (topic, message, command) => rawSend(ctx, topic, message, command),
       config.publishMinIntervalms,
       config.publishQueueLimit ?? 1000,
       config.publishCoalesce !== false,
@@ -63,9 +63,20 @@ export function initDeviceContext(ctx: MqttContext): void {
 
   // Load any codec
   if (config.codec) {
-    // direct publishing
-    const directPub = (topic: string, message: unknown) => {
-      optimizedPublish(topic, message, ctx);
+    // direct publishing; from encode(), it carries out the command being encoded
+    const directPub = (topic: string, message: unknown, onDropped?: () => void) => {
+      const command = ctx.encoding?.command;
+      if (ctx.encoding) {
+        ctx.encoding.published = true;
+      }
+      optimizedPublish(topic, message, ctx, {
+        issuedAt: command?.issuedAt ?? Date.now(),
+        onDelivered: () => command?.onDelivered?.(),
+        onDropped: () => {
+          onDropped?.();
+          command?.onDropped?.();
+        },
+      });
     };
 
     // notification by property

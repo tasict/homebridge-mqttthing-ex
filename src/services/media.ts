@@ -94,6 +94,7 @@ registerServiceType('television', (thing) => {
       inputSvc.setCharacteristic(Characteristic.InputSourceType, Characteristic.InputSourceType.OTHER); // no impact?
       const visibilityStateProperty = 'input' + inputId + '-visible';
       addCharacteristic(thing, inputSvc, visibilityStateProperty, Characteristic.TargetVisibilityState, Characteristic.TargetVisibilityState.SHOWN, function () {
+        thing.commands.settle(visibilityStateProperty); // nothing is published
         // change CurrentVisibilityState when TargetVisibilityState changes
         inputSvc.setCharacteristic(Characteristic.CurrentVisibilityState, state[visibilityStateProperty] as number);
       });

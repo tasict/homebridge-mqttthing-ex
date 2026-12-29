@@ -110,6 +110,10 @@ the log. A garage door or a lock therefore never moves long after it was asked
 to. This includes commands still waiting in the publish queue, confirmation
 retries, and messages with QoS 1 or 2 that the broker has not acknowledged.
 
+The Home app then goes back to the last state the accessory was known to have.
+The same happens to a command that was not sent for another reason: a full
+publish queue, or an `apply` function or codec that failed.
+
 Two kinds of message do wait until the broker is back: `startPub`, and the
 switch-off at the end of `turnOffAfterms` or a `durationTimer`, so that a valve
 is not left open.

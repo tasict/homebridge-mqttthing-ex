@@ -4,7 +4,7 @@ import type { ThingConfig } from '../config.js';
 import type { Log } from '../log.js';
 import type { Codec } from '../codec/loader.js';
 import type { TopicDispatch } from './dispatch.js';
-import type { Outbox } from './outbox.js';
+import type { Command, Outbox } from './outbox.js';
 import type { PublishQueue } from './queue.js';
 
 /** Handler receiving raw or decoded MQTT payloads. */
@@ -32,6 +32,10 @@ export interface MqttContext {
   /** last published value per topic, present when optimizePublishing is on */
   lastPubValues?: Record<string, string>;
   codec?: Codec | null;
+  /** the command a codec's encode() is being called for, and whether it has published it */
+  encoding?: { command: Command; published: boolean };
+  /** by topic, commands a codec has encoded but not delivered to output() yet */
+  encoded?: Record<string, Command[]>;
   /** per-property scratch state for apply() expressions */
   applyState?: {
     props: Record<string, Record<string, unknown>>;

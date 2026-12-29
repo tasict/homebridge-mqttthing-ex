@@ -128,12 +128,13 @@ The `decode`() function is called to decode a message received from MQTT before 
 
 The `decode()` function may either return the decoded message, or it may deliver it asynchronously by passing it as a parameter to the provided `output` function. If it does neither (or returns `null`), no notification will be passed on to MQTT-Thing.
 
-### `publish( topic, message )`
+### `publish( topic, message, onDropped )`
 
 The `publish()` function provided in `init()`'s `params` may be used to publish a message directly to MQTT.
 
    * `topic` is the MQTT topic to publish
    * `message` is the message to publish to MQTT
+   * `onDropped` is a function which is called if the message could not be sent because the broker was unavailable (optional). A codec which keeps a state of its own can use it to take the change back
 
 The message is published directly to MQTT, ignoring any apply function usually associated with the topic and not passing through the Codec's `encode()` function.
 

@@ -18,10 +18,11 @@ import type { API, CharacteristicValue, Controller, HAP, Service } from 'homebri
 
 import type { ThingConfig, TopicSpec } from '../config.js';
 import type { Log } from '../log.js';
-import { makeConfirmedPublisher, type Publisher } from '../mqtt/confirmation.js';
+import { makeConfirmedPublisher } from '../mqtt/confirmation.js';
 import type { MessageHandler, MqttContext } from '../mqtt/context.js';
 import { NEVER_EXPIRES } from '../mqtt/outbox.js';
 import { publish as mqttPublish, subscribe as mqttSubscribe } from '../mqtt/wiring.js';
+import { CommandState } from './command-state.js';
 import { makeEve, type EveTypes } from './eve.js';
 import {
   isRecvValueOff,
@@ -53,6 +54,10 @@ export interface ThingContext {
   api: API;
   eve: EveTypes;
   state: Record<string, unknown>;
+  /** Which of `state` was asked for by HomeKit and may still have to be taken back. */
+  commands: CommandState;
+  /** Shows each characteristic's present state in HomeKit, where it differs. */
+  refreshers: Array<() => void>;
   events: Record<string, () => void>;
   controllers: Controller[];
   adaptiveLightingEmitter: EventEmitter;
@@ -60,12 +65,17 @@ export interface ThingContext {
   raiseEvent(property: string): void;
   subscribe(topic: TopicSpec, property: string, handler: MessageHandler): void;
   publish(topic: TopicSpec | undefined, property: string, message: unknown): void;
+  /**
+   * Publishes a message that carries every property set since the last one.
+   * `onDropped` is called if it could not be delivered in time.
+   */
+  publishCombined(topic: TopicSpec | undefined, property: string, message: unknown, onDropped?: () => void): void;
   confirmedPublisher(
     setTopic: TopicSpec | undefined,
     getTopic: TopicSpec | undefined,
     property: string,
     makeConfirmed?: boolean,
-  ): Publisher;
+  ): (message: unknown, issuedAt?: number) => void;
   throttledCall(func: () => void, identifier: string, timeout: number): void;
   isOffline(): boolean;
 
@@ -95,6 +105,11 @@ export function makeThingContext(params: MakeThingContextParams): ThingContext {
   // (upstream index.js:185: `var state = ctx.state = {}`)
   const state: Record<string, unknown> = (mqttCtx.state = {});
   const events: Record<string, () => void> = {};
+  const refreshers: Array<() => void> = [];
+  const commands = new CommandState(state, (properties) => {
+    refreshers.forEach((refresh) => refresh());
+    properties.forEach((property) => thing.raiseEvent(property));
+  });
 
   let adaptiveLightingController: InstanceType<HAP['AdaptiveLightingController']> | null = null;
   const adaptiveLightingEmitter = new EventEmitter();
@@ -107,6 +122,8 @@ export function makeThingContext(params: MakeThingContextParams): ThingContext {
     api,
     eve: makeEve(hap),
     state,
+    commands,
+    refreshers,
     events,
     controllers,
     adaptiveLightingEmitter,
@@ -117,13 +134,19 @@ export function makeThingContext(params: MakeThingContextParams): ThingContext {
       }
     },
     subscribe(topic, property, handler) {
-      mqttSubscribe(mqttCtx, topic, property, handler);
+      mqttSubscribe(mqttCtx, topic, property, (intopic, message) => {
+        commands.receive(property, () => handler(intopic, message));
+      });
     },
     publish(topic, property, message) {
-      mqttPublish(mqttCtx, topic, property, message);
+      mqttPublish(mqttCtx, topic, property, message, commands.makeCommand(property));
+    },
+    publishCombined(topic, property, message, onDropped) {
+      mqttPublish(mqttCtx, topic, property, message, commands.makeCommand(null, undefined, onDropped));
     },
     confirmedPublisher(setTopic, getTopic, property, makeConfirmed) {
-      return makeConfirmedPublisher(mqttCtx, setTopic, getTopic, property, makeConfirmed);
+      const publish = makeConfirmedPublisher(mqttCtx, setTopic, getTopic, property, makeConfirmed);
+      return (message, issuedAt) => publish(message, commands.makeCommand(property, issuedAt));
     },
     throttledCall(func, identifier, timeout) {
       const existing = throttledCallTimers[identifier];
@@ -249,6 +272,12 @@ function bindGet(thing: ThingContext, charac: BoundCharacteristic, getValue: () 
     }
     return getValue() as CharacteristicValue;
   });
+  thing.refreshers.push(() => {
+    const value = getValue();
+    if (value !== undefined && charac.value != value) {
+      setCharacteristic(thing, charac, value);
+    }
+  });
 }
 
 /** setProps wrapper degrading invalid user ranges to a warning. */
@@ -306,7 +335,7 @@ export function booleanCharacteristic(
   bindGet(thing, charac, () => mapValueForHomebridge(state[property] as boolean, mapValueFunc));
   if (setTopic) {
     charac.onSet((value, context) => {
-      state[property] = value;
+      thing.commands.set(property, value);
       publish(getOnOffPubValue(config, value as boolean), context === TIME_EXPIRED ? NEVER_EXPIRES : undefined);
 
       // optionally turn off after timeout
@@ -317,7 +346,7 @@ export function booleanCharacteristic(
         autoOffTimer = setTimeout(() => {
           autoOffTimer = null;
 
-          state[property] = false;
+          thing.commands.set(property, false);
           publish(getOnOffPubValue(config, false), NEVER_EXPIRES);
           setCharacteristic(thing, charac, mapValueForHomebridge(false, mapValueFunc));
         }, turnOffAfterms);
@@ -444,9 +473,11 @@ export function integerCharacteristic(
   bindGet(thing, charac, () => state[property]);
 
   const onSet = (value: CharacteristicValue) => {
-    state[property] = value;
+    thing.commands.set(property, value);
     if (setTopic) {
       thing.publish(setTopic, property, value);
+    } else {
+      thing.commands.settle(property);
     }
     if (options.onSet) {
       options.onSet(value);
@@ -535,7 +566,7 @@ export function floatCharacteristic(
   bindGet(thing, charac, () => state[property]);
   if (setTopic) {
     charac.onSet((value) => {
-      state[property] = value;
+      thing.commands.set(property, value);
       thing.publish(setTopic, property, value);
     });
   }
@@ -574,7 +605,7 @@ export function stringCharacteristic(
   bindGet(thing, charac, () => state[property]);
   if (setTopic) {
     charac.onSet((value) => {
-      state[property] = value;
+      thing.commands.set(property, value);
       thing.publish(setTopic, property, value);
     });
   }
@@ -629,10 +660,12 @@ export function multiCharacteristic(
         value = value ? 1 : 0;
       }
 
-      state[property] = value;
+      thing.commands.set(property, value);
       const mqttVal = values[value as number];
       if (mqttVal !== undefined) {
         thing.publish(setTopic, property, mqttVal);
+      } else {
+        thing.commands.settle(property);
       }
       thing.raiseEvent(property);
     });
@@ -662,7 +695,10 @@ export function multiCharacteristic(
   }
 }
 
-/** Generic state-backed characteristic (upstream index.js:509-541). */
+/**
+ * Generic state-backed characteristic (upstream index.js:509-541). If
+ * characteristicChanged() publishes nothing, it has to settle() the property.
+ */
 export function addCharacteristic(
   thing: ThingContext,
   service: Service,
@@ -690,13 +726,13 @@ export function addCharacteristic(
 
   if (characteristicChanged) {
     charac.onSet((value) => {
-      state[property] = value;
+      thing.commands.set(property, value);
       characteristicChanged();
     });
 
     if (adaptiveEventName) {
       thing.adaptiveLightingEmitter.addListener(adaptiveEventName, (value) => {
-        state[property] = value;
+        thing.commands.set(property, value);
         characteristicChanged();
       });
     }

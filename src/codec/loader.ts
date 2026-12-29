@@ -34,7 +34,8 @@ export interface Codec {
 export interface CodecInitParams {
   log: Log;
   config: ThingConfig;
-  publish: (topic: string, message: unknown) => void;
+  /** `onDropped` is called if the message could not be delivered in time. */
+  publish: (topic: string, message: unknown, onDropped?: () => void) => void;
   notify: (property: string, message: unknown) => void;
 }
 

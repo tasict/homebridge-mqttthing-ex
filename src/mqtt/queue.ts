@@ -1,9 +1,10 @@
 import type { Log } from '../log.js';
+import { mergeCommands, type Command } from './outbox.js';
 
 interface QueueEntry {
   topic: string;
   message: string;
-  issuedAt: number;
+  command: Command;
 }
 
 /**
@@ -29,20 +30,20 @@ export class PublishQueue {
   private lastSendTime = -Infinity;
 
   constructor(
-    private readonly send: (topic: string, message: string, issuedAt: number) => void,
+    private readonly send: (topic: string, message: string, command: Command) => void,
     private readonly minIntervalms: number,
     private readonly limit: number,
     private readonly coalesce: boolean,
     private readonly log: Log,
   ) {}
 
-  enqueue(topic: string, message: string, issuedAt = Date.now()): void {
+  enqueue(topic: string, message: string, command: Command = { issuedAt: Date.now() }): void {
     if (this.coalesce) {
       const pending = this.byTopic.get(topic);
       if (pending) {
         // latest wins; queue position is kept
         pending.message = message;
-        pending.issuedAt = issuedAt;
+        pending.command = mergeCommands(pending.command, command);
         return;
       }
     }
@@ -54,10 +55,11 @@ export class PublishQueue {
         this.log.warn(
           'Publish queue full (' + this.limit + ') - dropping oldest message for topic [' + dropped.topic + ']',
         );
+        dropped.command.onDropped?.();
       }
     }
 
-    const entry: QueueEntry = { topic, message, issuedAt };
+    const entry: QueueEntry = { topic, message, command };
     this.queue.push(entry);
     if (this.coalesce) {
       this.byTopic.set(topic, entry);
@@ -92,7 +94,7 @@ export class PublishQueue {
     }
     this.byTopic.delete(entry.topic);
     this.lastSendTime = Date.now();
-    this.send(entry.topic, entry.message, entry.issuedAt);
+    this.send(entry.topic, entry.message, entry.command);
     if (this.queue.length > 0 && !this.timer) {
       this.scheduleSend(this.minIntervalms);
     }

@@ -86,6 +86,7 @@ export function characteristic_SetDuration(thing: ThingContext, service: Service
   if (!topic_setDuration) {
     /* no topic specified, but property is still created internally */
     addCharacteristic(thing, service, property_setDuration, hap.Characteristic.SetDuration, initialValue, () => {
+      thing.commands.settle(property_setDuration); // nothing is published
       // upstream logs with log.debug, which the minimal Log interface may not provide
       (log as unknown as { debug?: (msg: string) => void }).debug?.('set "' + property_setDuration + '" to ' + state[property_setDuration] + 's.');
     });

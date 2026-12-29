@@ -123,7 +123,7 @@ export function characteristic_RotationSpeed(thing: ThingContext, service: Servi
       if (!config.topics?.setOn && !state.on) {
         rot = 0;
       }
-      thing.publish(config.topics?.setRotationSpeed, 'rotationSpeed', rot);
+      thing.publishCombined(config.topics?.setRotationSpeed, 'rotationSpeed', rot);
     };
 
     const publish = () => thing.throttledCall(publishNow, 'rotationSpeed_pub', 20);
@@ -131,7 +131,7 @@ export function characteristic_RotationSpeed(thing: ThingContext, service: Servi
     // RotationSpeed characteristic
     addCharacteristic(thing, service, 'rotationSpeed', hap.Characteristic.RotationSpeed, 0, () => {
       if ((state.rotationSpeed as number) > 0 && !state.on) {
-        state.on = true;
+        thing.commands.set('on', true);
       }
       publish();
     });
@@ -139,7 +139,7 @@ export function characteristic_RotationSpeed(thing: ThingContext, service: Servi
     // On Characteristic
     addCharacteristic(thing, service, 'on', hap.Characteristic.On, false, () => {
       if (state.on && state.rotationSpeed == 0) {
-        state.rotationSpeed = 100;
+        thing.commands.set('rotationSpeed', 100);
       }
       publish();
     });
