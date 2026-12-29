@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ThingContext } from '../src/hap/binding.js';
 import { makeEve } from '../src/hap/eve.js';
+import { CounterFile } from '../src/features/counter-file.js';
 import { makeHistoryService, setFakegatoLoaderForTesting } from '../src/features/history.js';
 import { closeAccessories, makeAccessory, makeMockApi } from './hap-helpers.js';
 import { makeTestLog } from './helpers.js';
@@ -307,5 +308,88 @@ describe('fakegato history', () => {
     const saved = JSON.parse(fs.readFileSync(counterFile, 'utf8'));
     expect(saved.timesOpened).toBe(1);
     expect(saved).toHaveProperty('resetTotal');
+  });
+});
+
+describe('saved history after a power failure', () => {
+  const savedFile = (name: string, kind = '_cnt') =>
+    path.join(tmpDir, `${os.hostname().split('.')[0]}_${name}${kind}_persist.json`);
+
+  // An exception thrown while a file is loaded has nothing to catch it, and
+  // stops Homebridge. Here it would fail the test run as an unhandled error.
+  const files: Array<[string, string, number, boolean]> = [
+    ['intact', '{"timesOpened":3,"totalConsumption":3,"resetTotal":77}', 3, false],
+    ['empty', '', 0, true],
+    ['cut short', '{"timesOpened":3,"totalCons', 0, true],
+    ['zero-filled', '\0'.repeat(20), 0, true],
+    ['null', 'null', 0, false],
+    ['without numbers', '{"timesOpened":null,"totalConsumption":"x"}', 0, false],
+  ];
+
+  it.each(files)('counts openings with a counter file that is %s', async (what, text, expected, damaged) => {
+    const name = 'Door ' + what;
+    fs.writeFileSync(savedFile(name), text);
+    const topic = 't/door/' + files.findIndex((file) => file[0] === what);
+    const sub = waitForSubscription(topic);
+    const { accessory, messages } = makeAccessory(
+      { type: 'contactSensor', name, url, integerValue: true, history: true, topics: { getContactSensorState: topic } },
+      api,
+    );
+    const service = accessory.getServices().find((s) => s instanceof Service.ContactSensor)!;
+    await waitFor(() => service.testCharacteristic(eve.Characteristics.TimesOpened));
+    const history = accessory.getServices().find((s) => s.UUID === FAKEGATO_UUID)!;
+    expect(service.getCharacteristic(eve.Characteristics.TimesOpened).value).toBe(expected);
+    const reset = history.getCharacteristic(eve.Characteristics.ResetTotal).value as number;
+    expect(expected ? reset === 77 : reset > 700000000).toBe(true);
+    expect(messages.some((m) => m.startsWith('WARN: ') && m.includes(savedFile(name)))).toBe(damaged);
+
+    await sub;
+    await brokerPublish(topic, '1');
+    await waitFor(() => fs.readFileSync(savedFile(name), 'utf8').includes(`"timesOpened":${expected + 1}`));
+  });
+
+  it.each(files)('counts consumption with a counter file that is %s', async (what, text, expected) => {
+    const name = 'Plug ' + what;
+    fs.writeFileSync(savedFile(name), text);
+    const { accessory } = makeAccessory(
+      { type: 'outlet', name, url, history: true, topics: { getOn: 't/plug/on', getWatts: 't/plug/watts' } },
+      api,
+    );
+    const service = accessory.getServices().find((s) => s instanceof Service.Outlet)!;
+    await waitFor(() => service.testCharacteristic(eve.Characteristics.TotalConsumption));
+    expect(service.getCharacteristic(eve.Characteristics.TotalConsumption).value).toBe(expected);
+  });
+
+  it.each([['empty', ''], ['cut short', '{"firstEntry":0,"last']])(
+    'records again when the saved history is %s',
+    async (what, text) => {
+      const name = 'History ' + what;
+      fs.writeFileSync(savedFile(name, ''), text);
+      const { log } = makeTestLog();
+      const thing = { api, config: { name, type: 'motionSensor' }, log, mqttCtx: {} } as unknown as ThingContext;
+      const history = makeHistoryService(thing, 'motion')!;
+      await waitFor(() => (history as unknown as { isHistoryLoaded(): boolean }).isHistoryLoaded());
+    },
+  );
+
+  it('replaces a counter file as a whole, ending with the last values', async () => {
+    const file = path.join(tmpDir, 'whole.json');
+    const { log, messages } = makeTestLog();
+    const counters = new CounterFile(file, 'count', log);
+    const rename = vi.spyOn(fs.promises, 'rename');
+    try {
+      for (let n = 1; n <= 5; n++) {
+        counters.write({ n });
+      }
+      await waitFor(() => fs.existsSync(file) && fs.readFileSync(file, 'utf8') === '{"n":5}');
+      expect(rename).toHaveBeenCalledWith(file + '.tmp', file);
+      expect(fs.existsSync(file + '.tmp')).toBe(false);
+    } finally {
+      rename.mockRestore();
+    }
+
+    const nowhere = new CounterFile(path.join(tmpDir, 'missing', 'x.json'), 'count', log);
+    nowhere.write({ n: 1 });
+    await waitFor(() => messages.includes('Error: cannot write file to save count'));
   });
 });

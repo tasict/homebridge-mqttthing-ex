@@ -14,6 +14,7 @@ import type { API, Service } from 'homebridge';
 
 import { addCharacteristic, type ThingContext } from '../hap/binding.js';
 import type { Log } from '../log.js';
+import { CounterFile } from './counter-file.js';
 
 /**
  * Runtime surface of a fakegato-history service instance. fakegato's
@@ -140,6 +141,21 @@ export class HistoryOptions {
   }
 }
 
+/**
+ * A power failure can leave the saved history as an empty file. fakegato-history
+ * restarts from nothing when the file is missing or is not JSON, but waits
+ * forever for an empty one to load, recording nothing. An empty file is removed.
+ */
+function removeEmptyHistoryFile(thing: ThingContext): void {
+  const file = path.join(
+    historyPersistencePath(thing),
+    os.hostname().split('.')[0] + '_' + thing.config.name + '_persist.json',
+  );
+  if (fs.statSync(file, { throwIfNoEntry: false })?.size === 0) {
+    fs.unlinkSync(file);
+  }
+}
+
 // F5 (upstream #605): fakegato-history always constructs its service with the
 // fixed UUID E863F007-079E-48FF-8F27-9C2605A29F52 and NO subtype (the
 // constructor offers no way to pass one through to hap-nodejs' Service), so a
@@ -189,6 +205,7 @@ export function makeHistoryService(thing: ThingContext, kind: string, isEventSen
     return null;
   }
   try {
+    removeEmptyHistoryFile(thing);
     const historyOptions = new HistoryOptions(thing, isEventSensor);
     const historySvc = new HistoryService(kind, { displayName: config.name, log }, historyOptions);
     // F5 (upstream #605)
@@ -337,27 +354,16 @@ export function history_ContactSensorState(thing: ThingContext, historySvc: Fake
   const charac = service.getCharacteristic(hap.Characteristic.ContactSensorState)!;
 
   // counterFile for saving 'timesOpened' and 'resetTotal'
-  const counterFile = historyCounterFile(thing);
+  const counterFile = new CounterFile(historyCounterFile(thing), 'timesOpened', log);
 
   function writeCounterFile(): void {
-    const saveObj = { timesOpened: state.timesOpened, resetTotal: state.resetTotal };
-    fs.writeFile(counterFile, JSON.stringify(saveObj), 'utf8', (err) => {
-      if (err) {
-        log('Error: cannot write file to save timesOpened');
-      }
-    });
+    counterFile.write({ timesOpened: state.timesOpened, resetTotal: state.resetTotal });
   }
 
   // load TimesOpened counter from counterFile
-  fs.readFile(counterFile, 'utf8', (err, data) => {
-    let cnt = 0;
-    let res = Math.floor(Date.now() / 1000) - 978307200; // seconds since 01.01.2001
-    if (err) {
-      logDebug(thing, 'No data loaded for TimesOpened');
-    } else {
-      cnt = JSON.parse(data).timesOpened;
-      res = JSON.parse(data).resetTotal;
-    }
+  counterFile.read((counter) => {
+    const cnt = counter('timesOpened', 0);
+    const res = counter('resetTotal', Math.floor(Date.now() / 1000) - 978307200); // seconds since 01.01.2001
     service.addOptionalCharacteristic(eve.Characteristics.TimesOpened); // to avoid warnings
     addCharacteristic(thing, service, 'timesOpened', eve.Characteristics.TimesOpened, cnt);
     historySvc.addOptionalCharacteristic(eve.Characteristics.ResetTotal); // to avoid warnings
@@ -401,28 +407,17 @@ export function history_PowerConsumption(thing: ThingContext, historySvc: Fakega
   const energyCounter = config.topics?.getTotalConsumption ? false : true;
   const lastLogEntry = { time: 0, power: 0 }; // for energyCounter
   // counterFile for saving 'totalConsumption' and 'resetTotal'
-  const counterFile = historyCounterFile(thing);
+  const counterFile = new CounterFile(historyCounterFile(thing), 'totalConsumption', log);
 
   function writeCounterFile(): void {
-    const saveObj = { totalConsumption: state.totalConsumption, resetTotal: state.resetTotal };
-    fs.writeFile(counterFile, JSON.stringify(saveObj), 'utf8', (err) => {
-      if (err) {
-        log('Error: cannot write file to save totalConsumption');
-      }
-    });
+    counterFile.write({ totalConsumption: state.totalConsumption, resetTotal: state.resetTotal });
   }
 
   if (energyCounter) {
     // load TotalConsumption counter from counterFile
-    fs.readFile(counterFile, 'utf8', (err, data) => {
-      let cnt = 0;
-      let res = Math.floor(Date.now() / 1000) - 978307200; // seconds since 01.01.2001
-      if (err) {
-        logDebug(thing, 'No data loaded for totalConsumption');
-      } else {
-        cnt = JSON.parse(data).totalConsumption;
-        res = JSON.parse(data).resetTotal;
-      }
+    counterFile.read((counter) => {
+      const cnt = counter('totalConsumption', 0);
+      const res = counter('resetTotal', Math.floor(Date.now() / 1000) - 978307200); // seconds since 01.01.2001
       service.addOptionalCharacteristic(eve.Characteristics.TotalConsumption); // to avoid warnings
       addCharacteristic(thing, service, 'totalConsumption', eve.Characteristics.TotalConsumption, cnt);
       historySvc.addOptionalCharacteristic(eve.Characteristics.ResetTotal); // to avoid warnings
