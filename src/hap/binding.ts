@@ -20,6 +20,7 @@ import type { ThingConfig, TopicSpec } from '../config.js';
 import type { Log } from '../log.js';
 import { makeConfirmedPublisher, type Publisher } from '../mqtt/confirmation.js';
 import type { MessageHandler, MqttContext } from '../mqtt/context.js';
+import { NEVER_EXPIRES } from '../mqtt/outbox.js';
 import { publish as mqttPublish, subscribe as mqttSubscribe } from '../mqtt/wiring.js';
 import { makeEve, type EveTypes } from './eve.js';
 import {
@@ -263,6 +264,13 @@ function setNumericProps(
   }
 }
 
+/**
+ * Context of a set made by a duration timer rather than by HomeKit. A timed
+ * switch-off is not dropped while the broker is away: a valve would be left
+ * open, with nothing to close it.
+ */
+export const TIME_EXPIRED = 'time expired';
+
 export interface BooleanCharacteristicOptions {
   initialValue?: boolean;
   mapValueFunc?: MapValueFunc | null;
@@ -297,9 +305,9 @@ export function booleanCharacteristic(
   const charac = service.getCharacteristic(characteristic)!;
   bindGet(thing, charac, () => mapValueForHomebridge(state[property] as boolean, mapValueFunc));
   if (setTopic) {
-    charac.onSet((value) => {
+    charac.onSet((value, context) => {
       state[property] = value;
-      publish(getOnOffPubValue(config, value as boolean));
+      publish(getOnOffPubValue(config, value as boolean), context === TIME_EXPIRED ? NEVER_EXPIRES : undefined);
 
       // optionally turn off after timeout
       if (value && turnOffAfterms) {
@@ -310,7 +318,7 @@ export function booleanCharacteristic(
           autoOffTimer = null;
 
           state[property] = false;
-          publish(getOnOffPubValue(config, false));
+          publish(getOnOffPubValue(config, false), NEVER_EXPIRES);
           setCharacteristic(thing, charac, mapValueForHomebridge(false, mapValueFunc));
         }, turnOffAfterms);
       }

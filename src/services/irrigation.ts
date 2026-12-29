@@ -5,6 +5,7 @@ import type { Service } from 'homebridge';
 import {
   addCharacteristic,
   integerCharacteristic,
+  TIME_EXPIRED,
   type ThingContext,
 } from '../hap/binding.js';
 import {
@@ -116,7 +117,7 @@ function characteristic_RemainingDuration(thing: ThingContext, service: Service,
   function timerFunc(): void {
     durationTimer = null;
     state[property_active] = false;
-    characActive.setValue(Characteristic.Active.INACTIVE, 'time expired');
+    characActive.setValue(Characteristic.Active.INACTIVE, TIME_EXPIRED);
     // this will also publish a MQTT message
   }
 

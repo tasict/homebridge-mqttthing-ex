@@ -4,6 +4,7 @@ import type { ThingConfig } from '../config.js';
 import type { Log } from '../log.js';
 import type { Codec } from '../codec/loader.js';
 import type { TopicDispatch } from './dispatch.js';
+import type { Outbox } from './outbox.js';
 import type { PublishQueue } from './queue.js';
 
 /** Handler receiving raw or decoded MQTT payloads. */
@@ -22,6 +23,8 @@ export interface MqttContext {
   homebridgePath: string;
 
   mqttClient?: MqttClient;
+  /** everything this device publishes; belongs to the connection, like mqttDispatch */
+  outbox?: Outbox;
   /** subscriptions of the connection this device uses */
   mqttDispatch: TopicDispatch;
   /** map of property -> raw handlers, used by codec notify() */

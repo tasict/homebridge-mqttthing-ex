@@ -3,6 +3,7 @@ import type { Log } from '../log.js';
 interface QueueEntry {
   topic: string;
   message: string;
+  issuedAt: number;
 }
 
 /**
@@ -28,19 +29,20 @@ export class PublishQueue {
   private lastSendTime = -Infinity;
 
   constructor(
-    private readonly send: (topic: string, message: string) => void,
+    private readonly send: (topic: string, message: string, issuedAt: number) => void,
     private readonly minIntervalms: number,
     private readonly limit: number,
     private readonly coalesce: boolean,
     private readonly log: Log,
   ) {}
 
-  enqueue(topic: string, message: string): void {
+  enqueue(topic: string, message: string, issuedAt = Date.now()): void {
     if (this.coalesce) {
       const pending = this.byTopic.get(topic);
       if (pending) {
         // latest wins; queue position is kept
         pending.message = message;
+        pending.issuedAt = issuedAt;
         return;
       }
     }
@@ -55,7 +57,7 @@ export class PublishQueue {
       }
     }
 
-    const entry: QueueEntry = { topic, message };
+    const entry: QueueEntry = { topic, message, issuedAt };
     this.queue.push(entry);
     if (this.coalesce) {
       this.byTopic.set(topic, entry);
@@ -90,7 +92,7 @@ export class PublishQueue {
     }
     this.byTopic.delete(entry.topic);
     this.lastSendTime = Date.now();
-    this.send(entry.topic, entry.message);
+    this.send(entry.topic, entry.message, entry.issuedAt);
     if (this.queue.length > 0 && !this.timer) {
       this.scheduleSend(this.minIntervalms);
     }

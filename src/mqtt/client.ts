@@ -15,6 +15,7 @@ import type { Log } from '../log.js';
 import type { BrokerSettings } from '../model/broker-key.js';
 import type { MqttContext } from './context.js';
 import { handlersFor, makeTopicDispatch, type TopicDispatch } from './dispatch.js';
+import { Outbox } from './outbox.js';
 import { PublishQueue } from './queue.js';
 import { optimizedPublish, rawSend } from './wiring.js';
 
@@ -52,7 +53,7 @@ export function initDeviceContext(ctx: MqttContext): void {
   // outbound publish queue (mqttthing-ex device protection; opt-in)
   if (config.publishMinIntervalms) {
     ctx.publishQueue = new PublishQueue(
-      (topic, message) => rawSend(ctx, topic, message),
+      (topic, message, issuedAt) => rawSend(ctx, topic, message, issuedAt),
       config.publishMinIntervalms,
       config.publishQueueLimit ?? 1000,
       config.publishCoalesce !== false,
@@ -227,7 +228,7 @@ export function createDispatchingClient(
 
 /**
  * Initialise MQTT for an accessory context. Populates ctx.mqttClient,
- * ctx.mqttDispatch, ctx.propDispatch, ctx.codec, and (when enabled)
+ * ctx.outbox, ctx.mqttDispatch, ctx.propDispatch, ctx.codec, and (when enabled)
  * ctx.lastPubValues / ctx.publishQueue.
  */
 export function init(ctx: MqttContext): mqtt.MqttClient {
@@ -259,5 +260,6 @@ export function init(ctx: MqttContext): mqtt.MqttClient {
   const mqttClient = createDispatchingClient(url, options, log, !!config.logMqtt, mqttDispatch);
 
   ctx.mqttClient = mqttClient;
+  ctx.outbox = new Outbox(mqttClient);
   return mqttClient;
 }

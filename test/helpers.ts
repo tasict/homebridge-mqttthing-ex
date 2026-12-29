@@ -5,6 +5,7 @@ import type { ThingConfig } from '../src/config.js';
 import type { Log } from '../src/log.js';
 import type { MqttContext } from '../src/mqtt/context.js';
 import { makeTopicDispatch } from '../src/mqtt/dispatch.js';
+import { Outbox } from '../src/mqtt/outbox.js';
 import { PublishQueue } from '../src/mqtt/queue.js';
 import { rawSend } from '../src/mqtt/wiring.js';
 
@@ -33,7 +34,13 @@ export interface PublishedMessage {
 }
 
 export interface StubClient {
-  client: { publish: (t: string, m: string, o?: unknown) => void; subscribe: (t: string) => void };
+  client: {
+    connected: boolean;
+    on: () => void;
+    publish: (t: string, m: string, o?: unknown) => void;
+    subscribe: (t: string) => void;
+    getLastMessageId: () => number;
+  };
   published: PublishedMessage[];
   subscribed: string[];
 }
@@ -42,12 +49,15 @@ export function makeStubClient(): StubClient {
   const published: PublishedMessage[] = [];
   const subscribed: string[] = [];
   const client = {
+    connected: true,
+    on: () => {},
     publish: (topic: string, message: string, opts?: unknown) => {
       published.push({ topic, message, opts });
     },
     subscribe: (topic: string) => {
       subscribed.push(topic);
     },
+    getLastMessageId: () => 1,
   };
   return { client, published, subscribed };
 }
@@ -78,13 +88,14 @@ export function makeCtx(config: Partial<ThingConfig> = {}): TestCtx {
     propDispatch: {},
     state: {},
     mqttClient: client as unknown as MqttContext['mqttClient'],
+    outbox: new Outbox(client as never),
   };
   if (fullConfig.optimizePublishing) {
     ctx.lastPubValues = {};
   }
   if (fullConfig.publishMinIntervalms) {
     ctx.publishQueue = new PublishQueue(
-      (topic, message) => rawSend(ctx, topic, message),
+      (topic, message, issuedAt) => rawSend(ctx, topic, message, issuedAt),
       fullConfig.publishMinIntervalms,
       fullConfig.publishQueueLimit ?? 1000,
       fullConfig.publishCoalesce !== false,

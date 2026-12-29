@@ -4,6 +4,7 @@
 //   receive: debounce (outermost) -> apply decode -> codec decode -> jsonpath
 //   publish: apply encode -> codec encode -> optimizedPublish
 import { JSONPath } from 'jsonpath-plus';
+import type { IClientPublishOptions } from 'mqtt';
 
 import { getCodecFunction } from '../codec/loader.js';
 import type { TopicSpec, ExtendedTopic } from '../config.js';
@@ -35,13 +36,27 @@ export function topicFilterMatches(filter: string, topic: string): boolean {
   return t.length === f.length;
 }
 
-/** Actually hand a message to the MQTT client (or log it). */
-export function rawSend(ctx: MqttContext, topic: string, messageString: string): void {
-  const { config, log, mqttClient } = ctx;
-  if (config.logMqtt) {
-    log('Publishing MQTT: ' + topic + ' = ' + messageString);
-  }
-  mqttClient?.publish(topic, messageString, (config.mqttPubOptions ?? {}) as never);
+/** Hand a message to the connection, which sends it or drops it if the broker stays away. */
+export function rawSend(ctx: MqttContext, topic: string, messageString: string, issuedAt: number): void {
+  const { config, log } = ctx;
+  ctx.outbox?.send({
+    topic,
+    message: messageString,
+    options: (config.mqttPubOptions ?? {}) as IClientPublishOptions,
+    issuedAt,
+    onSend: () => {
+      if (config.logMqtt) {
+        log('Publishing MQTT: ' + topic + ' = ' + messageString);
+      }
+    },
+    onDrop: () => {
+      log.warn('MQTT broker unavailable - dropped command [' + messageString + '] for topic [' + topic + ']');
+      // it was never published, so optimizePublishing must let it through next time
+      if (ctx.lastPubValues?.[topic] === messageString) {
+        delete ctx.lastPubValues[topic];
+      }
+    },
+  });
 }
 
 /**
@@ -49,7 +64,7 @@ export function rawSend(ctx: MqttContext, topic: string, messageString: string):
  * dedupe, then either the outbound publish queue (when configured) or a
  * direct client publish.
  */
-export function optimizedPublish(topic: string, message: unknown, ctx: MqttContext): void {
+export function optimizedPublish(topic: string, message: unknown, ctx: MqttContext, issuedAt = Date.now()): void {
   const { config } = ctx;
   if (message === null || message === undefined) {
     // never publish literal 'null'/'undefined'; upstream crashed here when a
@@ -66,9 +81,9 @@ export function optimizedPublish(topic: string, message: unknown, ctx: MqttConte
     ctx.lastPubValues[topic] = messageString;
   }
   if (ctx.publishQueue) {
-    ctx.publishQueue.enqueue(topic, messageString);
+    ctx.publishQueue.enqueue(topic, messageString, issuedAt);
   } else {
-    rawSend(ctx, topic, messageString);
+    rawSend(ctx, topic, messageString, issuedAt);
   }
 }
 
@@ -184,8 +199,17 @@ export function subscribe(ctx: MqttContext, topicSpec: TopicSpec, property: stri
   }
 }
 
-/** Publish a property value to a topic (upstream mqttlib.js:330-377). */
-export function publish(ctx: MqttContext, topicSpec: TopicSpec | undefined, property: string, message: unknown): void {
+/**
+ * Publish a property value to a topic (upstream mqttlib.js:330-377).
+ * `issuedAt` decides how long it may still wait for the broker - see outbox.ts.
+ */
+export function publish(
+  ctx: MqttContext,
+  topicSpec: TopicSpec | undefined,
+  property: string,
+  message: unknown,
+  issuedAt = Date.now(),
+): void {
   const { log, mqttClient, codec } = ctx;
   if (!mqttClient) {
     log('ERROR: Call mqtt init() before publish()');
@@ -225,7 +249,7 @@ export function publish(ctx: MqttContext, topicSpec: TopicSpec | undefined, prop
   }
 
   const publishImpl = (finalMessage: unknown) => {
-    optimizedPublish(topic, finalMessage, ctx);
+    optimizedPublish(topic, finalMessage, ctx, issuedAt);
   };
 
   // publish directly or through codec

@@ -203,6 +203,8 @@ Notes:
   connection testing, and live topic probing.
 - **Outbound publish queue** (`publishMinIntervalms`) with per-topic
   coalescing, protecting low-power devices from HomeKit command bursts.
+- **No late commands**: what was asked for while the MQTT broker was away is
+  dropped after 5 seconds instead of being carried out whenever it returns.
 - **Long-standing upstream bugs fixed**, including spurious color publishes
   at startup, adaptive lighting turning lights on, temperature range
   clamping of sensor readings, wildcard subscriptions, null-payload crashes,

@@ -11,11 +11,14 @@ import type { Log } from '../log.js';
 import type { EffectiveBroker } from '../model/broker-key.js';
 import { assembleBrokerOptions, createDispatchingClient, makeClientId } from './client.js';
 import { makeTopicDispatch, type TopicDispatch } from './dispatch.js';
+import { Outbox } from './outbox.js';
 
 export interface MqttConnection {
   client: MqttClient;
   /** Topic subscriptions, shared by every device on this connection. */
   dispatch: TopicDispatch;
+  /** Outgoing messages, shared by every device on this connection. */
+  outbox: Outbox;
 }
 
 export interface OpenConnectionOptions {
@@ -53,5 +56,6 @@ export function openConnection(effective: EffectiveBroker, opts: OpenConnectionO
     },
   );
 
-  return { client: createDispatchingClient(url, options, opts.log, opts.logMqtt, dispatch), dispatch };
+  const client = createDispatchingClient(url, options, opts.log, opts.logMqtt, dispatch);
+  return { client, dispatch, outbox: new Outbox(client) };
 }

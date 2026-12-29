@@ -11,6 +11,7 @@ import { normalizeHistoryConfig, type ThingConfig } from '../config.js';
 import { makeThingContext } from '../hap/binding.js';
 import type { Log } from '../log.js';
 import type { MqttContext } from '../mqtt/context.js';
+import { NEVER_EXPIRES } from '../mqtt/outbox.js';
 import { publish as mqttPublish } from '../mqtt/wiring.js';
 import { buildServicesForConfig } from '../services/index.js';
 import { getPluginVersion } from '../settings.js';
@@ -75,7 +76,8 @@ function buildOneConfig(params: ThingBuildParams, config: ThingConfig): Service[
 
 /**
  * Start-up publishing, supporting both the array form
- * ([ { topic, message }, ... ]) and the legacy topic->message object.
+ * ([ { topic, message }, ... ]) and the legacy topic->message object. This runs
+ * before the broker is connected, and waits for it however long that takes.
  */
 export function publishStartPub(ctx: MqttContext, config: ThingConfig): void {
   if (!config.startPub) {
@@ -85,14 +87,14 @@ export function publishStartPub(ctx: MqttContext, config: ThingConfig): void {
     // new format - [ { topic: x, message: y }, ... ]
     for (const entry of config.startPub) {
       if (entry.topic) {
-        mqttPublish(ctx, entry.topic, 'startPub', entry.message || '');
+        mqttPublish(ctx, entry.topic, 'startPub', entry.message || '', NEVER_EXPIRES);
       }
     }
   } else {
     // old format - object of topic->message
     for (const topic in config.startPub) {
       if (Object.prototype.hasOwnProperty.call(config.startPub, topic)) {
-        mqttPublish(ctx, topic, 'startPub', config.startPub[topic]);
+        mqttPublish(ctx, topic, 'startPub', config.startPub[topic], NEVER_EXPIRES);
       }
     }
   }

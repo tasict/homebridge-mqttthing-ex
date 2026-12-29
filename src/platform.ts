@@ -357,6 +357,7 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
       propDispatch: {},
       state: {},
       mqttClient: connection.client,
+      outbox: connection.outbox,
     };
     initDeviceContext(ctx);
 

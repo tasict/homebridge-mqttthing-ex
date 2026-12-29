@@ -7,6 +7,7 @@ import {
   addCharacteristic,
   booleanCharacteristic,
   integerCharacteristic,
+  TIME_EXPIRED,
   type ThingContext,
 } from '../hap/binding.js';
 import type { ThingConfig } from '../config.js';
@@ -147,7 +148,7 @@ export function characteristic_RemainingDuration(thing: ThingContext, service: S
     state[property_active] = false;
     // setValue() invokes the onSet handler, so this also publishes a MQTT
     // message (upstream: setValue(INACTIVE, undefined, 'time expired'))
-    characActive.setValue(hap.Characteristic.Active.INACTIVE);
+    characActive.setValue(hap.Characteristic.Active.INACTIVE, TIME_EXPIRED);
   }
 
   // update durationEndTime once when 'Active' changes to ACTIVE

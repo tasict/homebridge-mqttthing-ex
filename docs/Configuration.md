@@ -102,6 +102,18 @@ When MQTTS (MQTT over TLS) is used, the `mqttOptions` object is passed through t
 
 `optimizePublishing` - Whenever publishing a message on any topic, don't republish the previously-published value.
 
+#### While the broker is unavailable
+
+A command given while the MQTT broker cannot be reached is sent if the
+connection is back within 5 seconds, and is otherwise dropped with a warning in
+the log. A garage door or a lock therefore never moves long after it was asked
+to. This includes commands still waiting in the publish queue, confirmation
+retries, and messages with QoS 1 or 2 that the broker has not acknowledged.
+
+Two kinds of message do wait until the broker is back: `startPub`, and the
+switch-off at the end of `turnOffAfterms` or a `durationTimer`, so that a valve
+is not left open.
+
 #### Outbound publish queue (mqttthing-ex)
 
 Low-power IoT devices (e.g. ESP8266-based) can be overwhelmed when HomeKit
