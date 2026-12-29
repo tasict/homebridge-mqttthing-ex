@@ -4,6 +4,35 @@ What each release means for you, in prose. For the terse per-version list —
 which is also what the Homebridge UI shows under the plugin's changelog — see
 [CHANGELOG.md](CHANGELOG.md).
 
+### Version 2.1.0
+
+Two changes that came out of the Homebridge team's review of this plugin.
+Nothing in your `config.json` needs to change, and nothing has to be paired
+again.
+
+**A command no longer arrives long after you gave it.** When the MQTT broker
+could not be reached, commands were kept and sent as soon as it was back. If
+you had asked for the garage door to open and given up, it could open an hour
+later. Commands now wait for 5 seconds, enough for a short interruption, and
+are then dropped with a warning in the log. Two things still wait for the
+broker, because leaving them out would be worse: the messages you configured
+in `startPub`, and the automatic switch-off after `turnOffAfterms` or a
+valve's `durationTimer`.
+
+**The plugin has an accessory name of its own, `mqttthing-ex`.** It used to
+register `mqttthing`, the same as the original homebridge-mqttthing, and with
+both installed Homebridge could not tell which one was meant. Now they can be
+installed together.
+
+Please leave `"accessory": "mqttthing"` in your existing entries alone. The
+name is part of what HomeKit recognises an accessory by, so changing it would
+make a new accessory without a room, scenes or automations. This plugin goes
+on serving those entries. Only if homebridge-mqttthing is installed and enabled
+too does it leave them to that plugin. New accessories use the new name.
+
+Also fixed: moving an accessory to platform mode kept its identity except when
+its `uuid_base` was itself a UUID.
+
 ### Version 2.0.1
 
 A stability fix, recommended for everyone who uses JSONPath topics, codecs or

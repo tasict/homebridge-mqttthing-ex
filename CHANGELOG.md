@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.1.0
+
+### Changed
+
+- **Commands are no longer delivered long after they were given.** While the
+  MQTT broker was away, everything published was kept and sent when it came
+  back, so a garage door or a lock could move much later. A command now waits
+  for at most 5 seconds and is then dropped, with a warning in the log. This
+  covers the publish queue, confirmation retries and unacknowledged QoS 1 and 2
+  messages too. `startPub`, and the switch-off after `turnOffAfterms` or a
+  `durationTimer`, still wait for the broker.
+- **The accessory name is now `mqttthing-ex`**, so this plugin and
+  homebridge-mqttthing can be installed together. Until now both registered
+  `mqttthing`, and with both enabled Homebridge loaded neither's accessories.
+  **Existing `"accessory": "mqttthing"` entries keep working and must stay as
+  they are**: the name is part of an accessory's HomeKit identity. This plugin
+  serves them unless homebridge-mqttthing is installed and enabled. No
+  configuration change and no re-pairing is needed.
+- New accessory blocks added in the settings screen use `mqttthing-ex`.
+  Existing ones are saved with the name they have.
+
+### Fixed
+
+- Moving an accessory whose `uuid_base` is itself a UUID to platform mode gave
+  it a new HomeKit identity.
+
 ## 2.0.1
 
 ### Fixed
