@@ -458,6 +458,8 @@ Lock current state can be **UNSECURED**, **SECURED**, **JAMMED** or **UNKNOWN**.
 
 Lock target state can be **UNSECURED** or **SECURED**. By default, these use values of `U` and `S` respectively (unless changed through **lockValues**).
 
+After a restart, the accessory has no response until its state is known - see [After a restart](Configuration.md#after-a-restart).
+
 ```javascript
 {
     "accessory": "mqttthing-ex",
@@ -798,6 +800,8 @@ Lock current state can be **UNSECURED**, **SECURED**, **JAMMED** or **UNKNOWN**.
 
 Lock target state can be **UNSECURED** or **SECURED**. By default, these use values of `U` and `S` respectively (unless changed through **lockValues**).
 
+After a restart, the accessory has no response until its state is known - see [After a restart](Configuration.md#after-a-restart).
+
 ```javascript
 {
     "accessory": "mqttthing-ex",
@@ -955,6 +959,8 @@ If your system needs an additional sensor to detect the current states, you coul
 Configure `restrictTargetState` to an array of integers to restrict the target states made available by Homekit, where 0 represents STAY_ARM, 1 AWAY_ARM, 2 NIGHT_ARM and 3 DISARM, for example:
 
    * `"restrictTargetState": [0, 1, 3]` - for STAY_ARM, AWAY_ARM and DISARM (but no NIGHT_ARM)
+
+After a restart, the accessory has no response until its state is known - see [After a restart](Configuration.md#after-a-restart).
 
 ```javascript
 {

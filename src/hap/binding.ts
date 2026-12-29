@@ -264,20 +264,44 @@ export function setCharacteristic(thing: ThingContext, charac: BoundCharacterist
   }
 }
 
-/** Register an onGet handler with upstream's offline -> "No Response" behavior. */
-function bindGet(thing: ThingContext, charac: BoundCharacteristic, getValue: () => unknown): void {
+/** The error that the Home app shows as "No Response". */
+export function noResponse(thing: ThingContext): Error {
+  return new thing.hap.HapStatusError(thing.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+}
+
+/**
+ * Register an onGet handler with upstream's offline -> "No Response" behavior.
+ * getValue() may throw noResponse() too. Returns a function that brings HomeKit
+ * up to date with getValue().
+ */
+export function bindGet(thing: ThingContext, charac: BoundCharacteristic, getValue: () => unknown): () => void {
   charac.onGet(() => {
     if (thing.isOffline()) {
-      throw new thing.hap.HapStatusError(thing.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+      throw noResponse(thing);
     }
     return getValue() as CharacteristicValue;
   });
-  thing.refreshers.push(() => {
-    const value = getValue();
-    if (value !== undefined && charac.value != value) {
+  let hadNoValue = false;
+  const refresh = () => {
+    let value: unknown;
+    try {
+      value = getValue();
+    } catch (ex) {
+      hadNoValue = true;
+      charac.updateValue(ex as Error);
+      return;
+    }
+    if (hadNoValue && isValid(thing, charac, value)) {
+      // The value may equal the one HAP already has, and updateValue() would
+      // not notify HomeKit then: the Home app would keep showing "No Response".
+      hadNoValue = false;
+      charac.sendEventNotification(value as CharacteristicValue);
+    } else if (value !== undefined && charac.value != value) {
       setCharacteristic(thing, charac, value);
     }
-  });
+  };
+  thing.refreshers.push(refresh);
+  return refresh;
 }
 
 /** setProps wrapper degrading invalid user ranges to a warning. */
@@ -622,7 +646,12 @@ export function stringCharacteristic(
   }
 }
 
-/** Enum characteristic binding via a value mapping array (index.js:1265-1326). */
+/**
+ * Enum characteristic binding via a value mapping array (index.js:1265-1326).
+ * With `untilKnown`, the initial value is not shown to HomeKit: until the state
+ * has been reported or set, that function gives the value, or throws
+ * noResponse(). Returns a function that brings HomeKit up to date.
+ */
 export function multiCharacteristic(
   thing: ThingContext,
   service: Service,
@@ -633,7 +662,8 @@ export function multiCharacteristic(
   values: unknown[],
   initialValue?: number,
   eventOnly?: boolean,
-): void {
+  untilKnown?: () => number,
+): () => void {
   const { state, config, log } = thing;
 
   // Values is an array of MQTT values indexed by <value of Homekit enumeration>.
@@ -648,8 +678,11 @@ export function multiCharacteristic(
   const charac = service.getCharacteristic(characteristic)!;
 
   // Homekit get
+  let refresh = () => {};
   if (!eventOnly) {
-    bindGet(thing, charac, () => state[property]);
+    refresh = bindGet(thing, charac, () =>
+      untilKnown && !thing.commands.isKnown(property) ? untilKnown() : state[property],
+    );
   }
 
   // Homekit set
@@ -671,7 +704,9 @@ export function multiCharacteristic(
     });
   }
 
-  if (initialValue) {
+  if (untilKnown) {
+    refresh();
+  } else if (initialValue) {
     setCharacteristic(thing, charac, initialValue);
   }
 
@@ -680,12 +715,18 @@ export function multiCharacteristic(
     thing.subscribe(getTopic, property, (_topic, message) => {
       const data = message?.toString() ?? '';
       const newState = mqttToHomekit[data];
-      if (newState !== undefined && (eventOnly || state[property] != newState)) {
+      const isFirst = !!untilKnown && !thing.commands.isKnown(property);
+      if (newState !== undefined && (eventOnly || isFirst || state[property] != newState)) {
         if (config.logMqtt) {
           log(`Received ${data} - ${property} state is now ${newState}`);
         }
         state[property] = newState;
-        setCharacteristic(thing, charac, newState);
+        thing.commands.settle(property);
+        if (untilKnown) {
+          refresh();
+        } else {
+          setCharacteristic(thing, charac, newState);
+        }
         thing.raiseEvent(property);
       }
       if (newState === undefined && config.logMqtt) {
@@ -693,6 +734,7 @@ export function multiCharacteristic(
       }
     });
   }
+  return refresh;
 }
 
 /**

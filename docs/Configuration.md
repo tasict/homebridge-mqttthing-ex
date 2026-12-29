@@ -118,6 +118,22 @@ Two kinds of message do wait until the broker is back: `startPub`, and the
 switch-off at the end of `turnOffAfterms` or a `durationTimer`, so that a valve
 is not left open.
 
+#### After a restart
+
+A garage door, lock or security system has "No Response" in the Home app after
+Homebridge has started, until it has reported its current state. An open door
+therefore never looks closed only because nothing is known about it yet. The
+target state is taken from the current state until it is reported or set.
+
+Let the device publish its state with the MQTT *retain* flag, so that the broker
+has it ready at once. Without it, the accessory has no response until the device
+publishes the next time, and until then the Home app may not let you control it.
+
+An accessory without a topic for its state (`getCurrentDoorState`,
+`getLockCurrentState`, `getCurrentState`) has nothing to wait for, and shows a
+default. A garage door with `getDoorMoving` has no response until its target
+state is known, if there is a `getTargetDoorState` topic.
+
 #### Outbound publish queue (mqttthing-ex)
 
 Low-power IoT devices (e.g. ESP8266-based) can be overwhelmed when HomeKit

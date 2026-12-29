@@ -1,4 +1,5 @@
-// What HomeKit is shown after a command that could not be sent.
+// What HomeKit is shown while the state of a device is not certain: before it
+// was reported, and after a command that could not be sent.
 import os from 'node:os';
 
 import * as hapNodeJs from '@homebridge/hap-nodejs';
@@ -42,12 +43,147 @@ function makeThing(config: Partial<ThingConfig>) {
   return { services, get, messages };
 }
 
+/** Every value HomeKit is told about by itself, in order. */
+function watch(charac: CharacteristicType): unknown[] {
+  const told: unknown[] = [];
+  charac.on('change', ({ oldValue, newValue, reason }) => {
+    if (reason === 'event' || oldValue !== newValue) {
+      told.push(newValue);
+    }
+  });
+  return told;
+}
+
 /** The broker goes away for long enough that nothing given meanwhile is sent. */
 async function duringOutage(action: () => Promise<unknown>): Promise<void> {
   client.disconnect();
   await action();
   await vi.advanceTimersByTimeAsync(COMMAND_EXPIRY_MS + 2000);
 }
+
+describe('a state that is not known yet', () => {
+  const { CurrentDoorState, TargetDoorState, LockCurrentState, LockTargetState } = Characteristic;
+  const { SecuritySystemCurrentState, SecuritySystemTargetState } = Characteristic;
+
+  const types = [
+    {
+      type: 'garageDoorOpener',
+      topics: { getCurrentDoorState: 'current', getTargetDoorState: 'target', setTargetDoorState: 'set' },
+      current: CurrentDoorState,
+      target: TargetDoorState,
+      reports: { C: [CurrentDoorState.CLOSED, TargetDoorState.CLOSED], O: [CurrentDoorState.OPEN, TargetDoorState.OPEN] },
+      noTarget: 'S',
+    },
+    {
+      type: 'lockMechanism',
+      topics: { getLockCurrentState: 'current', getLockTargetState: 'target', setLockTargetState: 'set' },
+      current: LockCurrentState,
+      target: LockTargetState,
+      reports: {
+        U: [LockCurrentState.UNSECURED, LockTargetState.UNSECURED],
+        S: [LockCurrentState.SECURED, LockTargetState.SECURED],
+      },
+      noTarget: 'J',
+    },
+    {
+      type: 'securitySystem',
+      topics: { getCurrentState: 'current', getTargetState: 'target', setTargetState: 'set' },
+      current: SecuritySystemCurrentState,
+      target: SecuritySystemTargetState,
+      reports: {
+        D: [SecuritySystemCurrentState.DISARMED, SecuritySystemTargetState.DISARM],
+        SA: [SecuritySystemCurrentState.STAY_ARM, SecuritySystemTargetState.STAY_ARM],
+        AA: [SecuritySystemCurrentState.AWAY_ARM, SecuritySystemTargetState.AWAY_ARM],
+      },
+      noTarget: 'T',
+    },
+  ];
+  const reports = types.flatMap((entry) =>
+    Object.entries(entry.reports).map(([message, values]) => ({ ...entry, message, values })),
+  );
+
+  it.each(reports)('$type has no response until it reports $message', async ({ type, topics, message, values, ...types }) => {
+    const { get } = makeThing({ type, topics });
+    const current = get(types.current);
+    const target = get(types.target);
+    const told = [watch(current), watch(target)];
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([await read(current), await read(target)]).toEqual([NO_RESPONSE, NO_RESPONSE]);
+
+    // The Home app is told, whichever state it is. A target that was not
+    // reported follows, so that the door does not seem to be moving.
+    client.receive('current', message);
+    expect(told).toEqual([[values[0]], [values[1]]]);
+    expect([await read(current), await read(target)]).toEqual(values);
+  });
+
+  it.each(types)('$type keeps a target state it has reported or was given', async ({ type, topics, reports, noTarget, ...types }) => {
+    const [[first, [, firstTarget]], [second]] = Object.entries(reports);
+    const reported = makeThing({ type, topics });
+    client.receive('target', first);
+    client.receive('current', second);
+    expect(await read(reported.get(types.target))).toBe(firstTarget);
+
+    const given = makeThing({ type, topics });
+    await write(given.get(types.target), firstTarget);
+    expect(client.published).toEqual([`set=${first}`]);
+    expect(await read(given.get(types.current))).toBe(NO_RESPONSE);
+    client.receive('current', second);
+    client.receive('current', noTarget);
+    expect(await read(given.get(types.target))).toBe(firstTarget);
+  });
+
+  it.each(types)('$type is not made known by a message it does not understand', async ({ type, topics, current }) => {
+    const { get } = makeThing({ type, topics });
+    client.receive('current', 'nonsense');
+    expect(await read(get(current))).toBe(NO_RESPONSE);
+  });
+
+  it.each(types)('$type has no response again after a command that was not sent', async ({ type, topics, target, reports }) => {
+    const { get } = makeThing({ type, topics });
+    const [message, [, value]] = Object.entries(reports)[0];
+    await duringOutage(() => write(get(target), value));
+    expect(await read(get(target))).toBe(NO_RESPONSE);
+    client.connect();
+    client.receive('target', message);
+    expect(await read(get(target))).toBe(value);
+  });
+
+  it.each(types)('$type without a topic for its state shows the default', async ({ type, topics, current, target }) => {
+    const setTopic = Object.keys(topics).find((key) => key.startsWith('set'))!;
+    const { get } = makeThing({ type, topics: { [setTopic]: 'set' } });
+    expect(await read(get(current))).not.toBe(NO_RESPONSE);
+    expect(await read(get(target))).not.toBe(NO_RESPONSE);
+  });
+
+  it('a door that only reports moving needs its target state', async () => {
+    const topics = { getDoorMoving: 'moving', getTargetDoorState: 'target', setTargetDoorState: 'set' };
+    const { get } = makeThing({ type: 'garageDoorOpener', topics });
+    const current = get(CurrentDoorState);
+    const told = watch(current);
+    client.receive('moving', 'false');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await read(current)).toBe(NO_RESPONSE);
+
+    client.receive('target', 'O');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(told).toEqual([CurrentDoorState.OPEN]);
+    client.receive('target', 'C');
+    client.receive('moving', 'true');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await read(current)).toBe(CurrentDoorState.CLOSING);
+  });
+
+  it('is kept for each service of a custom accessory', async () => {
+    const door = { type: 'garageDoorOpener', topics: { getCurrentDoorState: 'door' } };
+    const alarm = { type: 'securitySystem', topics: { getCurrentState: 'alarm' } };
+    const { services, get } = makeThing({ type: 'custom', services: [door, alarm] as never });
+    const find = (uuid: string) => services.find((service) => service.UUID === uuid);
+    client.receive('door', 'O');
+    expect(await read(get(CurrentDoorState, find(Service.GarageDoorOpener.UUID)))).toBe(CurrentDoorState.OPEN);
+    expect(await read(get(SecuritySystemCurrentState, find(Service.SecuritySystem.UUID)))).toBe(NO_RESPONSE);
+  });
+});
 
 describe('a command that was never sent', () => {
   /** A value HomeKit could set, other than the present one. */
@@ -161,6 +297,15 @@ describe('a command that was never sent', () => {
   });
 
   const lightbulb = light({ setOn: 'on', getOn: 'getOn', setBrightness: 'bri', getBrightness: 'getBri' });
+
+  it('the Home app is told by itself', async () => {
+    const { get } = makeThing({ type: 'garageDoorOpener', topics: { setTargetDoorState: 'set', getCurrentDoorState: 'get' } });
+    client.receive('get', 'C');
+    const target = get(Characteristic.TargetDoorState);
+    const told = watch(target);
+    await duringOutage(() => write(target, Characteristic.TargetDoorState.OPEN));
+    expect(told).toEqual([Characteristic.TargetDoorState.OPEN, Characteristic.TargetDoorState.CLOSED]);
+  });
 
   it('several commands go back to the state before the first', async () => {
     const { get } = makeThing(lightbulb);

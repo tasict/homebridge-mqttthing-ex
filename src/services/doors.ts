@@ -4,15 +4,17 @@
 import type { Service } from 'homebridge';
 
 import {
+  bindGet,
   booleanCharacteristic,
   integerCharacteristic,
   multiCharacteristic,
-  setCharacteristic,
+  noResponse,
   type ThingContext,
 } from '../hap/binding.js';
 import { isRecvValueOff, isRecvValueOn } from '../hap/values.js';
 import type { TopicSpec } from '../config.js';
 import { registerServiceType } from './registry.js';
+import { currentStateCharacteristic, targetStateCharacteristic } from './state-pair.js';
 
 // Characteristic.CurrentDoorState (upstream index.js:1893)
 export function characteristic_CurrentDoorState(thing: ThingContext, service: Service): void {
@@ -21,7 +23,13 @@ export function characteristic_CurrentDoorState(thing: ThingContext, service: Se
   if (!values) {
     values = ['O', 'C', 'o', 'c', 'S'];
   }
-  multiCharacteristic(thing, service, 'currentDoorState', hap.Characteristic.CurrentDoorState, undefined, config.topics?.getCurrentDoorState, values, hap.Characteristic.CurrentDoorState.CLOSED);
+  currentStateCharacteristic(thing, service, {
+    property: 'currentDoorState',
+    characteristic: hap.Characteristic.CurrentDoorState,
+    getTopic: config.topics?.getCurrentDoorState,
+    values,
+    initialValue: hap.Characteristic.CurrentDoorState.CLOSED,
+  });
 }
 
 // upstream index.js:1902
@@ -35,20 +43,18 @@ function characteristic_SimpleCurrentDoorState(
 ): void {
   const { config, state, events, hap } = thing;
 
-  // set up characteristic
+  // set up characteristic; the position is only known through the target state
   const charac = service.getCharacteristic(hap.Characteristic.CurrentDoorState)!;
-  charac.onGet(() => {
-    if (thing.isOffline()) {
-      throw new hap.HapStatusError(hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+  const refresh = bindGet(thing, charac, () => {
+    if (config.topics?.getTargetDoorState && !thing.commands.isKnown('targetDoorState')) {
+      throw noResponse(thing);
     }
     return mapValueFunc(state[property]);
   });
 
   // property-changed handler
   const propChangedHandler = (events.targetDoorState = () => {
-    setTimeout(() => {
-      setCharacteristic(thing, charac, mapValueFunc(state[property]));
-    }, 1000);
+    setTimeout(refresh, 1000);
   });
 
   // set initial value
@@ -103,7 +109,21 @@ export function characteristic_TargetDoorState(thing: ThingContext, service: Ser
   if (!values) {
     values = ['O', 'C'];
   }
-  multiCharacteristic(thing, service, 'targetDoorState', hap.Characteristic.TargetDoorState, config.topics?.setTargetDoorState, config.topics?.getTargetDoorState, values, hap.Characteristic.TargetDoorState.OPEN);
+  const { OPEN, CLOSED } = hap.Characteristic.TargetDoorState;
+  targetStateCharacteristic(thing, service, {
+    property: 'targetDoorState',
+    characteristic: hap.Characteristic.TargetDoorState,
+    setTopic: config.topics?.setTargetDoorState,
+    getTopic: config.topics?.getTargetDoorState,
+    values,
+    initialValue: OPEN,
+    current: {
+      property: 'currentDoorState',
+      // characteristic_DoorMoving() is used instead if there is a getDoorMoving topic
+      getTopic: config.topics?.getDoorMoving ? undefined : config.topics?.getCurrentDoorState,
+    },
+    implied: [OPEN, CLOSED, OPEN, CLOSED], // open, closed, opening, closing; not stopped
+  });
 }
 
 // Characteristic.ObstructionDetected (upstream index.js:1970)
@@ -119,7 +139,13 @@ export function characteristic_LockCurrentState(thing: ThingContext, service: Se
   if (!values) {
     values = ['U', 'S', 'J', '?'];
   }
-  multiCharacteristic(thing, service, 'lockCurrentState', hap.Characteristic.LockCurrentState, undefined, config.topics?.getLockCurrentState, values, hap.Characteristic.LockCurrentState.UNSECURED);
+  currentStateCharacteristic(thing, service, {
+    property: 'lockCurrentState',
+    characteristic: hap.Characteristic.LockCurrentState,
+    getTopic: config.topics?.getLockCurrentState,
+    values,
+    initialValue: hap.Characteristic.LockCurrentState.UNSECURED,
+  });
 }
 
 // Characteristic.LockTargetState (upstream index.js:1984)
@@ -129,7 +155,17 @@ export function characteristic_LockTargetState(thing: ThingContext, service: Ser
   if (!values) {
     values = ['U', 'S'];
   }
-  multiCharacteristic(thing, service, 'lockTargetState', hap.Characteristic.LockTargetState, config.topics?.setLockTargetState, config.topics?.getLockTargetState, values, hap.Characteristic.LockTargetState.UNSECURED);
+  const { UNSECURED, SECURED } = hap.Characteristic.LockTargetState;
+  targetStateCharacteristic(thing, service, {
+    property: 'lockTargetState',
+    characteristic: hap.Characteristic.LockTargetState,
+    setTopic: config.topics?.setLockTargetState,
+    getTopic: config.topics?.getLockTargetState,
+    values,
+    initialValue: UNSECURED,
+    current: { property: 'lockCurrentState', getTopic: config.topics?.getLockCurrentState },
+    implied: [UNSECURED, SECURED], // not jammed or unknown
+  });
 }
 
 // Characteristic.TargetPosition (upstream index.js:2080)

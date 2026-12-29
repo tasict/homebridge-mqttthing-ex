@@ -2,13 +2,14 @@
 // Ported from upstream index.js dispatch branch (3107-3120).
 import type { Service } from 'homebridge';
 
-import { multiCharacteristic, type ThingContext } from '../hap/binding.js';
+import type { ThingContext } from '../hap/binding.js';
 import { registerServiceType } from './registry.js';
 import {
   characteristic_AltSensorState,
   characteristic_StatusFault,
   characteristic_StatusTampered,
 } from './shared.js';
+import { currentStateCharacteristic, targetStateCharacteristic } from './state-pair.js';
 
 // Characteristic.SecuritySystemCurrentState (upstream index.js:1864)
 export function characteristic_SecuritySystemCurrentState(thing: ThingContext, service: Service): void {
@@ -17,7 +18,13 @@ export function characteristic_SecuritySystemCurrentState(thing: ThingContext, s
   if (!values) {
     values = ['SA', 'AA', 'NA', 'D', 'T'];
   }
-  multiCharacteristic(thing, service, 'currentState', hap.Characteristic.SecuritySystemCurrentState, undefined, config.topics?.getCurrentState, values, hap.Characteristic.SecuritySystemCurrentState.DISARMED);
+  currentStateCharacteristic(thing, service, {
+    property: 'currentState',
+    characteristic: hap.Characteristic.SecuritySystemCurrentState,
+    getTopic: config.topics?.getCurrentState,
+    values,
+    initialValue: hap.Characteristic.SecuritySystemCurrentState.DISARMED,
+  });
 }
 
 // Characteristic.SecuritySystemTargetState (upstream index.js:1873)
@@ -27,7 +34,17 @@ export function characteristic_SecuritySystemTargetState(thing: ThingContext, se
   if (!values) {
     values = ['SA', 'AA', 'NA', 'D'];
   }
-  multiCharacteristic(thing, service, 'targetState', hap.Characteristic.SecuritySystemTargetState, config.topics?.setTargetState, config.topics?.getTargetState, values, hap.Characteristic.SecuritySystemTargetState.DISARM);
+  const { STAY_ARM, AWAY_ARM, NIGHT_ARM, DISARM } = hap.Characteristic.SecuritySystemTargetState;
+  targetStateCharacteristic(thing, service, {
+    property: 'targetState',
+    characteristic: hap.Characteristic.SecuritySystemTargetState,
+    setTopic: config.topics?.setTargetState,
+    getTopic: config.topics?.getTargetState,
+    values,
+    initialValue: DISARM,
+    current: { property: 'currentState', getTopic: config.topics?.getCurrentState },
+    implied: [STAY_ARM, AWAY_ARM, NIGHT_ARM, DISARM], // not triggered
+  });
   if (config.restrictTargetState) {
     const characteristic = service.getCharacteristic(hap.Characteristic.SecuritySystemTargetState)!;
     characteristic.props.validValues = config.restrictTargetState as number[];
