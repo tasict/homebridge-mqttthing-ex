@@ -162,6 +162,23 @@ export function assembleBrokerOptions(
 }
 
 /**
+ * The broker's host and port, as the client resolved them from the URL and
+ * mqttOptions. Nothing else of the settings may go into the log: the URL and
+ * nearly every option can carry a password, a token or a key.
+ */
+function brokerAddress(options: mqtt.IClientOptions): string {
+  const host = options.hostname ?? options.host ?? 'localhost';
+  return (host.includes(':') ? `[${host}]` : host) + (options.port ? `:${options.port}` : '');
+}
+
+/** An error as text, without the broker URL, which some errors quote in full. */
+function errorText(error: unknown, url: string): string {
+  return String(error)
+    .replaceAll(url, '(broker URL)')
+    .replace(/[\w+]+:\/\/\S+/g, '(broker URL)');
+}
+
+/**
  * Connects to the broker and routes incoming messages through the given
  * dispatch map. The map is held by reference: in platform mode all devices
  * sharing a connection share one map, so a topic is subscribed once and every
@@ -174,30 +191,26 @@ export function createDispatchingClient(
   logMqtt: boolean,
   dispatch: TopicDispatch,
 ): mqtt.MqttClient {
-  // log MQTT settings
-  if (logMqtt) {
-    log('MQTT URL: ' + url);
-    log(
-      'MQTT options: ' +
-        JSON.stringify(options, (k, v) => {
-          if (k === 'password') {
-            return undefined; // filter out
-          }
-          return v;
-        }),
-    );
-  }
-
   // create MQTT client
-  const mqttClient = mqtt.connect(url, options as mqtt.IClientOptions);
+  let mqttClient: mqtt.MqttClient;
+  try {
+    mqttClient = mqtt.connect(url, options as mqtt.IClientOptions);
+  } catch (ex) {
+    // the original error is left out on purpose: it can hold the password
+    // eslint-disable-next-line preserve-caught-error
+    throw new Error(errorText(ex, url));
+  }
+  if (logMqtt) {
+    log('MQTT broker: ' + brokerAddress(mqttClient.options));
+  }
   mqttClient.on('error', (err) => {
-    log('MQTT Error: ' + err);
+    log('MQTT Error: ' + errorText(err, url));
     // unwrap AggregateError (e.g. IPv6+IPv4 connection refusal on modern
     // Node, issue #670) so the real cause is visible
     const errors = (err as { errors?: unknown[] }).errors;
     if (Array.isArray(errors)) {
       for (const cause of errors) {
-        log('MQTT Error cause: ' + cause);
+        log('MQTT Error cause: ' + errorText(cause, url));
       }
     }
   });

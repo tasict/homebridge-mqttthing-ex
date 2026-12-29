@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ThingConfig } from '../src/config.js';
 import { init } from '../src/mqtt/client.js';
+import { openConnection } from '../src/mqtt/connection.js';
 import type { MqttContext } from '../src/mqtt/context.js';
 import { makeTopicDispatch } from '../src/mqtt/dispatch.js';
 import { publish, subscribe } from '../src/mqtt/wiring.js';
@@ -136,4 +137,72 @@ describe('mqtt client init (against a real broker)', () => {
     expect((options.will as { topic: string }).topic).toBe('WillMsg');
     expect(String(options.clientId)).toMatch(/^mqttthing_Integration Test_[0-9a-f]+$/);
   });
+});
+
+describe('broker settings in the log', () => {
+  // every setting that can hold a secret holds this word
+  const S = 'CANARY';
+  const secretOptions = () => ({
+    clientId: S + '1',
+    will: { topic: S, payload: S, qos: 0, retain: false },
+    ca: S,
+    key: S,
+    passphrase: S,
+    properties: { userProperties: { token: S } },
+    reconnectPeriod: 0,
+  });
+
+  /** Opens a connection the way each mode does, and returns what was logged. */
+  async function logged(url: string, mqttOptions: Record<string, unknown> = {}): Promise<string[]> {
+    const { log, messages } = makeTestLog();
+    const settings = { url, username: S, password: S };
+    const own = {
+      log,
+      config: { accessory: 'mqttthing', type: 'switch', name: 'x', logMqtt: true, ...settings, mqttOptions: { ...mqttOptions } },
+      homebridgePath: upstreamTestDir,
+      mqttDispatch: makeTopicDispatch(),
+      propDispatch: {},
+      state: {},
+    } as unknown as MqttContext;
+    const open = [
+      () => init(own),
+      () =>
+        openConnection({ key: '', ...settings, mqttOptions: { ...mqttOptions } } as never, { name: 'x', log, logMqtt: true })
+          .client,
+    ];
+    for (const connect of open) {
+      try {
+        const client = connect();
+        await new Promise((resolve) => ['connect', 'error', 'close'].forEach((event) => client.once(event as never, resolve as never)));
+        await new Promise((resolve) => client.end(true, resolve as never));
+      } catch (ex) {
+        messages.push('MQTT initialisation failed: ' + ex);
+      }
+    }
+    return messages;
+  }
+
+  it('shows the host and port only', async () => {
+    const messages = await logged(`mqtt://${S}:${S}@localhost:${port}/${S}?token=${S}`, secretOptions());
+    expect(messages).toEqual([`MQTT broker: localhost:${port}`, `MQTT broker: localhost:${port}`]);
+  });
+
+  it.each([
+    ['mqtt://127.0.0.1', { port: 1 }, '127.0.0.1:1'],
+    ['mqtts://127.0.0.1:1', {}, '127.0.0.1:1'],
+    ['ws://127.0.0.1:1/mqtt?token=' + S, {}, '127.0.0.1:1'],
+    ['mqtt://ignored', { servers: [{ host: '127.0.0.1', port: 1 }] }, '127.0.0.1:1'],
+    ['mqtt://[::1]:1', {}, '[::1]:1'],
+  ])('shows where %s with %j really connects to', async (url, options, address) => {
+    const messages = await logged(url, { reconnectPeriod: 0, ...options });
+    expect(messages.filter((m) => m.startsWith('MQTT broker'))).toEqual([`MQTT broker: ${address}`, `MQTT broker: ${address}`]);
+    expect(messages.join('\n')).not.toContain(S);
+  });
+
+  it.each([`mqtt://bob:${S}/x@localhost`, `mqtt://bob:${S} /${S}@localhost`, `ws://a b:${S}/${S}`, `ws://local host/?token=${S}`])(
+    'does not quote a URL it cannot use: %s',
+    async (url) => {
+      expect((await logged(url, { reconnectPeriod: 0 })).join('\n')).not.toContain(S);
+    },
+  );
 });
