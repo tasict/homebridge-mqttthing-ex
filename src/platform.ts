@@ -7,8 +7,8 @@
 // a stable identity through its `id`.
 //
 // A device keeps its HomeKit identity when it moves here from accessories[]:
-// the accessory UUID is generated from the same seed Homebridge uses in
-// accessory mode, "mqttthing:" + (id || uuid_base || name).
+// moving it writes the accessory's UUID into `id`. Without a UUID there, the
+// identity is generated from "mqttthing:" + (id || uuid_base || name).
 import fs from 'node:fs';
 
 import type {
@@ -33,7 +33,13 @@ import {
   type BrokerSettings,
   type EffectiveBroker,
 } from './model/broker-key.js';
-import { identitySeed, isUuid, IDENTITY_PREFIX } from './model/identity.js';
+import {
+  accessoryBlockHashInput,
+  identitySeed,
+  isUuid,
+  IDENTITY_PREFIX,
+  OWN_ACCESSORY_ALIASES,
+} from './model/identity.js';
 import { validateThingConfig } from './model/validate.js';
 import { ACCESSORY_NAME, getPluginVersion, PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
 
@@ -250,14 +256,13 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
 
     const byUuid = new Map(devices.map((device) => [device.uuid, device]));
     for (const entry of accessories as Array<Record<string, unknown>>) {
-      if (!entry || entry.accessory !== ACCESSORY_NAME) {
+      if (!entry || !OWN_ACCESSORY_ALIASES.includes(entry.accessory as string)) {
         continue;
       }
-      const seed = identitySeed(entry, 'accessory');
-      if (seed === '') {
+      if (identitySeed(entry, 'accessory') === '') {
         continue;
       }
-      const clash = byUuid.get(this.accessoryUuid(seed));
+      const clash = byUuid.get(this.api.hap.uuid.generate(accessoryBlockHashInput(entry)));
       if (clash) {
         this.log.warn(
           `Device "${clash.config.name}" is also configured as an accessory in accessories[]. ` +
@@ -390,7 +395,7 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
   /**
    * The accessory a seed names: a seed that is already a UUID is used as-is
    * (that is what moving a device from accessories[] writes), anything else
-   * is hashed exactly as Homebridge hashes an accessory block's name.
+   * is hashed as Homebridge hashes the name of an "mqttthing" accessory block.
    */
   private accessoryUuid(seed: string): string {
     return isUuid(seed) ? seed.toLowerCase() : this.api.hap.uuid.generate(IDENTITY_PREFIX + seed);

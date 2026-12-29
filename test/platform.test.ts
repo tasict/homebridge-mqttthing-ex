@@ -345,6 +345,31 @@ describe('MqttThingPlatform diagnostics', () => {
     }
   });
 
+  it('compares accessory blocks by the identity their alias gives them', () => {
+    const configPath = path.join(os.tmpdir(), `mqttthing-platform-alias-test-${process.pid}.json`);
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({ accessories: [{ accessory: 'mqttthing-ex', name: 'Sw1', type: 'switch' }] }),
+    );
+    try {
+      // the same name under the other alias is a different HomeKit accessory
+      const other = makePlatform(
+        { mqttOptions: quiet, devices: [{ name: 'Sw1', type: 'switch' }] },
+        harness(configPath),
+      );
+      expect(other.messages.join('\n')).not.toContain('accessories[]');
+
+      const id = hapNodeJs.uuid.generate('mqttthing-ex:Sw1');
+      const same = makePlatform(
+        { mqttOptions: quiet, devices: [{ name: 'Moved', type: 'switch', id }] },
+        harness(configPath),
+      );
+      expect(same.messages.join('\n')).toContain('Device "Moved" is also configured as an accessory');
+    } finally {
+      fs.unlinkSync(configPath);
+    }
+  });
+
   it('stays quiet when config.json cannot be read', () => {
     const h = harness(path.join(os.tmpdir(), 'definitely-not-here.json'));
     const { messages } = makePlatform({ mqttOptions: quiet, devices: [{ name: 'Sw1', type: 'switch' }] }, h);

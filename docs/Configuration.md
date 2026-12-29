@@ -40,7 +40,7 @@ the `devices` array — without `accessory`, and with an optional `id`.
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "lightbulb",
     "name": "My lightbulb",
     "url": "mqtt://192.168.1.235:1883",
@@ -74,7 +74,7 @@ the `devices` array — without `accessory`, and with an optional `id`.
 
 ### General Settings
 
-`accessory` - must always be set to the value `mqttthing` in order to use **homebridge-mqttthing**
+`accessory` - `mqttthing-ex` for a new accessory. Existing accessories that say `mqttthing`, the name used by homebridge-mqttthing and by this plugin before 2.1, keep working and **must not be changed**: Homebridge makes the name part of the accessory's HomeKit identity, so HomeKit would see a new accessory and lose the old one's room, scenes and automations. If homebridge-mqttthing is installed and enabled as well, it serves the `mqttthing` accessories and this plugin serves the `mqttthing-ex` ones.
 
 `type` - one of the supported accessory types listed below
 
@@ -139,7 +139,7 @@ always preserved.
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "lightbulb",
     "name": "Bedroom Strip",
     "publishMinIntervalms": 100,
@@ -319,7 +319,7 @@ For example, using the following configuration:
     "topics": {
         "getCurrentRelativeHumidity": "tele/sonoff-sv/SENSOR$.DHT11.Humidity"
     },
-    "accessory": "mqttthing"
+    "accessory": "mqttthing-ex"
     },
     {
     "type": "temperatureSensor",
@@ -327,7 +327,7 @@ For example, using the following configuration:
     "topics": {
         "getCurrentTemperature": "tele/sonoff-sv/SENSOR$.DHT11.Temperature"
     },
-    "accessory": "mqttthing"
+    "accessory": "mqttthing-ex"
     }
 ```
 
@@ -355,7 +355,7 @@ If validation causes issues for your configuration, it can be disabled for an ac
 
 ```json
     {
-        "accessory": "mqttthing",
+        "accessory": "mqttthing-ex",
         ...
         "validate": false
     }
@@ -372,7 +372,7 @@ the following configuration groups together two switches and a motion sensor:
 
 ```json
     {
-        "accessory": "mqttthing",
+        "accessory": "mqttthing-ex",
         "type": "custom",
         "name": "Composite",
         "url": "mqttserver",
@@ -476,7 +476,7 @@ The HomeKit accessory a device resolves to is decided by its `id`:
 * an `id` that is already a **UUID** *is* that accessory, used as-is;
 * any other `id` is a seed, hashed as `"mqttthing:" + id`;
 * without an `id`, the seed is `uuid_base` or the name — the same rule
-  Homebridge applies to an accessory block.
+  Homebridge applies to an `"accessory": "mqttthing"` block.
 
 Consequences:
 
@@ -484,8 +484,9 @@ Consequences:
   and automations.
 * Moving a device from `accessories` to `devices` preserves its HomeKit
   identity when `id` is set to the UUID it already had, namely
-  `uuid.generate("mqttthing:" + (uuid_base || name))`. The plugin's settings UI
-  computes and writes this for you.
+  `uuid.generate(accessory + ":" + (uuid_base || name))`, where `accessory` is
+  the value in its block. The plugin's settings UI computes and writes this for
+  you.
 * Changing an `id` afterwards creates a new HomeKit accessory, losing the old
   one's assignments.
 * A hand-written `id` such as `"living-room"` is perfectly valid; it simply
@@ -509,12 +510,17 @@ child bridge is paired separately in HomeKit, removing one means pairing it
 again. The plugin's settings UI refuses to move such accessories, and the log
 warns if a `_bridge` is found on a platform device.
 
+Accessories sharing one child bridge (the same `_bridge.username`) should all
+have the same `accessory` value, `mqttthing` or `mqttthing-ex`. Homebridge
+identifies all of them by the value of the first, so putting a `mqttthing-ex`
+accessory in front of existing `mqttthing` ones would make those new to HomeKit.
+
 ### Returning to accessory mode
 
 There is no automatic un-migration, and it cannot be fully lossless: an
-accessory block is identified by `uuid.generate("mqttthing:" + (uuid_base ||
+accessory block is identified by `uuid.generate(accessory + ":" + (uuid_base ||
 name))`, so it cannot reproduce an arbitrary UUID. Moving a device back into
-`accessories` with `"accessory": "mqttthing"` restores its original identity
-only if it still has the name (or `uuid_base`) it had before the move, which is
-the case unless it was renamed since. Otherwise HomeKit treats it as a new
+`accessories` restores its original identity only if it gets the same
+`accessory` value (`mqttthing` or `mqttthing-ex`) and still has the name (or
+`uuid_base`) it had before the move. Otherwise HomeKit treats it as a new
 accessory.

@@ -90,11 +90,7 @@ export function hapUuidFrom(data: string): string {
   });
 }
 
-/**
- * The HomeKit accessory UUID for a device identified by `seed`. Homebridge
- * uses the accessory alias as the prefix, which is why moving a device
- * between the two configuration formats can keep its identity.
- */
+/** The HomeKit accessory UUID of a platform device identified by `seed`. */
 export function accessoryUuid(seed: string): string {
   return hapUuidFrom(IDENTITY_PREFIX + seed);
 }

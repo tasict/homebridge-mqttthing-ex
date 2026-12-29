@@ -308,7 +308,7 @@ This codec can be used to toggle the state of a switch whenever it receives any 
 
 ```json
     {
-        "accessory": "mqttthing",
+        "accessory": "mqttthing-ex",
         "type": "switch",
         "name": "Toggle Switch",
         "url": "mqtt-url",
@@ -424,7 +424,7 @@ For example, the following accessory configuration:
 
 ```json
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "lightbulb",
     "name": "Test RGB Light",
     "url": "mqtt://192.168.10.35:1883",
@@ -463,7 +463,7 @@ Example configuration:
 ```json
 {
     "name": "AMAX",
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "url": "url",
     "username": "user",
     "password": "passwd",

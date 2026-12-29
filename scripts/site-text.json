@@ -26,7 +26,7 @@
     "same_h2": "Switch over without starting again",
     "same_p": "Coming from homebridge-mqttthing? Your `config.json` stays exactly as it is. Accessory blocks keep `\"accessory\": \"mqttthing\"`, and codec files and `apply` expressions keep working.",
     "moves": [
-      ["Uninstall homebridge-mqttthing", "Both plugins answer to the name mqttthing, so only one can be installed at a time."],
+      ["Uninstall homebridge-mqttthing", "As long as the original is installed, it keeps serving your existing accessories."],
       ["Install MQTT Thing EX", "From the Homebridge UI, or with npm."],
       ["Restart Homebridge once", "Do it all in one go, with a single restart. Accessories keep their identity, so rooms, scenes and automations stay as they are."]
     ],
@@ -110,7 +110,7 @@
     "same_h2": "直接換過來，不必從頭再來",
     "same_p": "從 homebridge-mqttthing 轉過來嗎？`config.json` 完全不用動。配件區塊照樣寫 `\"accessory\": \"mqttthing\"`，codec 檔案和 `apply` 運算式也都照常運作。",
     "moves": [
-      ["移除 homebridge-mqttthing", "兩個外掛都使用 mqttthing 這個名稱，同時只能安裝其中一個。"],
+      ["移除 homebridge-mqttthing", "只要原本的外掛還在，既有的配件就會繼續由它負責。"],
       ["安裝 MQTT Thing EX", "從 Homebridge UI 安裝，或使用 npm。"],
       ["重新啟動 Homebridge 一次", "一次做完，只重新啟動一次。配件的身分不變，房間、場景和自動化都會保留。"]
     ],
@@ -194,7 +194,7 @@
     "same_h2": "最初からやり直さずに乗り換え",
     "same_p": "homebridge-mqttthing から移行しますか？ `config.json` はそのままで大丈夫です。アクセサリブロックは `\"accessory\": \"mqttthing\"` のまま、コーデックファイルや `apply` 式もそのまま動きます。",
     "moves": [
-      ["homebridge-mqttthing をアンインストール", "どちらのプラグインも mqttthing という名前を使うため、同時にはひとつしかインストールできません。"],
+      ["homebridge-mqttthing をアンインストール", "元のプラグインが残っているあいだは、既存のアクセサリは引き続きそちらが受け持ちます。"],
       ["MQTT Thing EX をインストール", "Homebridge UI から、または npm でインストールします。"],
       ["Homebridge を 1 回だけ再起動", "再起動 1 回でまとめて行ってください。アクセサリの識別情報は変わらないので、部屋・シーン・オートメーションもそのまま残ります。"]
     ],

@@ -13,8 +13,15 @@
 import type { ThingConfig } from '../../../src/config.js';
 import { deepClone, duplicateName, mostCommonOfBrokers, type BrokerSettings } from './config-ops.js';
 import { resolveEffectiveBroker } from '../../../src/model/broker-key.js';
-import { identitySeed, isUuid, PLATFORM_ALIAS, type DeviceSource } from '../../../src/model/identity.js';
-import { accessoryUuid, randomUuid } from './hap-uuid.js';
+import {
+  accessoryBlockHashInput,
+  identitySeed,
+  IDENTITY_PREFIX,
+  isUuid,
+  PLATFORM_ALIAS,
+  type DeviceSource,
+} from '../../../src/model/identity.js';
+import { hapUuidFrom, randomUuid } from './hap-uuid.js';
 
 export type { DeviceSource };
 
@@ -54,29 +61,30 @@ function stringValue(value: unknown): string | undefined {
  * The HomeKit accessory a configuration entry resolves to.
  *
  * A platform device whose id is already a UUID *is* that accessory; anything
- * else is a seed Homebridge hashes together with the accessory alias. An
- * accessory block has no id of its own - Homebridge identifies it by
- * uuid_base or name - so its source decides how it is read.
+ * else is a seed to be hashed. An accessory block has no id of its own -
+ * Homebridge always hashes its alias with uuid_base or the name - so its
+ * source decides how it is read.
  */
 export function identityUuid(config: ThingConfig, source: DeviceSource): string {
   const seed = identitySeed(config, source);
-  if (isUuid(seed)) {
+  if (source === 'platform' && isUuid(seed)) {
     return seed.toLowerCase();
   }
+  const hashInput = source === 'platform' ? IDENTITY_PREFIX + seed : accessoryBlockHashInput(config);
   // Hashing is by far the most expensive thing the views do, and they call
   // this for every device on every render (the working copy is mutated in
-  // place, so nothing else can be memoized). Keyed by the seed, so a renamed
+  // place, so nothing else can be memoized). Keyed by what is hashed, so a renamed
   // device is hashed again and a re-render with no change is free.
   const cached = uuidCache.get(config);
-  if (cached !== undefined && cached.seed === seed) {
+  if (cached !== undefined && cached.hashInput === hashInput) {
     return cached.uuid;
   }
-  const uuid = accessoryUuid(seed);
-  uuidCache.set(config, { seed, uuid });
+  const uuid = hapUuidFrom(hashInput);
+  uuidCache.set(config, { hashInput, uuid });
   return uuid;
 }
 
-const uuidCache = new WeakMap<ThingConfig, { seed: string; uuid: string }>();
+const uuidCache = new WeakMap<ThingConfig, { hashInput: string; uuid: string }>();
 
 /** Identity for a newly created device: opaque, and unique by construction. */
 export function newDeviceId(): string {

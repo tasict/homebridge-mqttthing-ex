@@ -9,6 +9,7 @@ import { useState } from 'preact/hooks';
 
 import type { ThingConfig } from '../../../src/config.js';
 import type { AccessoryCategory } from '../../../src/model/model-types.js';
+import { ACCESSORY_ALIAS } from '../../../src/model/identity.js';
 import { ACCESSORY_TYPES, getTypeModel } from '../../../src/model/types.js';
 import {
   configShape,
@@ -84,7 +85,7 @@ export function AddWizard({ store, legacyAvailable, touch, onCancel, onCreated, 
     }
 
     if (asLegacy) {
-      entry.accessory = 'mqttthing';
+      entry.accessory = ACCESSORY_ALIAS;
       store.legacy.push(entry);
       touch('accessory');
     } else {

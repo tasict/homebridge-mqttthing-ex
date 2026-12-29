@@ -20,7 +20,7 @@ needed) or [tip with PayPal](https://paypal.me/tasict).
 ## Highlights
 
 - **Drop-in replacement** — your existing `config.json` works unchanged.
-  Accessory entries keep using `"accessory": "mqttthing"`.
+  Accessory entries that say `"accessory": "mqttthing"` keep doing so.
 - **One MQTT connection per broker, not per device** — the optional
   [platform mode](#platform-mode) puts every device in one config block and
   gives them a shared connection. Twenty-four accessories on one broker go
@@ -40,23 +40,30 @@ needed) or [tip with PayPal](https://paypal.me/tasict).
 
 ## Migration from homebridge-mqttthing
 
-1. Uninstall `homebridge-mqttthing` (both plugins register the accessory name
-   `mqttthing`, so they cannot be installed at the same time).
+1. Uninstall `homebridge-mqttthing`.
 2. Install `homebridge-mqttthing-ex`.
 3. Restart Homebridge. **No configuration changes are required.**
 
+This plugin's own accessory name is `mqttthing-ex`, which is what new
+accessories use. It also serves the `"accessory": "mqttthing"` entries already
+in `config.json`, unless `homebridge-mqttthing` is installed and running: then
+that plugin keeps serving them, and the two can run side by side. They change
+hands when `homebridge-mqttthing` is uninstalled or disabled.
+
 **No HomeKit re-pairing is needed.** Homebridge identifies a bridged
-accessory by the accessory alias plus its configured name
+accessory by the `accessory` value in its entry plus its configured name
 (`uuid.generate("mqttthing:" + name)`), not by the plugin package name.
-Since this plugin registers the same `mqttthing` alias and your accessory
-names stay the same, every accessory keeps its UUID — room assignments,
-automations, and scenes are all preserved. To make the switch seamless:
+As long as both stay the same, every accessory keeps its UUID — room
+assignments, automations, and scenes are all preserved. To make the switch
+seamless:
 
 - Perform steps 1-3 as one operation with a **single restart**. If
   Homebridge runs without the plugin in between, the accessories disappear
   from the bridge and iOS may drop them from automations after syncing.
 - Do not rename accessories during the migration (the `name` is part of the
   accessory identity, as it always was).
+- **Do not change `"accessory": "mqttthing"` to `"mqttthing-ex"` in an existing
+  entry.** It is part of the identity too, so HomeKit would see a new accessory.
 - If you run mqttthing accessories in a child bridge (`_bridge`), keep the
   same `_bridge.username` and the pairing is preserved too.
 
@@ -143,8 +150,7 @@ A device entry is exactly an accessory block without `"accessory"`, plus the
 optional `"id"`. Broker settings given on the block are defaults that any
 device can override.
 
-Note the block's alias is `"mqttthing-ex"`, unlike accessory entries which
-keep `"accessory": "mqttthing"` for compatibility. Homebridge prefixes the
+The block's alias is always `"mqttthing-ex"`. Homebridge prefixes the
 platform's log messages with the block's `name`, or with the alias when no
 name is given, so it is always clear which plugin is speaking.
 
@@ -162,7 +168,7 @@ Homebridge UI's own Save button is greyed out, because it would only save
 part of the configuration.
 
 **No HomeKit re-pairing is needed.** Homebridge identifies an accessory block
-by `uuid.generate("mqttthing:" + (uuid_base || name))`. Moving a device writes
+by `uuid.generate(accessory + ":" + (uuid_base || name))`. Moving a device writes
 exactly that UUID into its `id`, and a platform device whose `id` is already a
 UUID *is* that accessory — nothing is hashed a second time. The device
 therefore stays the accessory it was, keeping its rooms, scenes and
@@ -180,8 +186,9 @@ Notes:
   later makes HomeKit treat the device as new, which is why the UI only
   allows it through "Edit as JSON" with an explicit confirmation.
 - There is no automatic way back. To return a device to accessory mode, move
-  its entry into `accessories[]` in config.json and restore
-  `"accessory": "mqttthing"` (drop `id` only if it equals the name).
+  its entry into `accessories[]` in config.json and restore the `"accessory"`
+  value it had, `"mqttthing"` or `"mqttthing-ex"` (drop `id` only if it equals
+  the name).
 - **Accessories running in their own child bridge are the one exception to
   the no-re-pairing guarantee.** Homebridge supports `_bridge` on whole
   accessory and platform blocks, not on individual platform devices, so such

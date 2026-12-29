@@ -36,7 +36,8 @@ export function JsonEditor({ config, source, touch }: Props) {
 
   const apply = () => {
     const currentId = typeof config.id === 'string' ? config.id : undefined;
-    const result = source === 'platform' ? parsePlatformDeviceJson(draft, currentId) : parseAccessoryJson(draft);
+    const result =
+      source === 'platform' ? parsePlatformDeviceJson(draft, currentId) : parseAccessoryJson(draft, config.accessory);
     if (result.error !== undefined) {
       setError(result.error);
       hb().toast.error(result.error, 'JSON not applied');

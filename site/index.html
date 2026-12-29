@@ -88,7 +88,7 @@ try {
       <div class="intro">
         <h2 id="h-same">Switch over without starting again</h2>
         <p>Coming from homebridge-mqttthing? Your <code>config.json</code> stays exactly as it is. Accessory blocks keep <code>&quot;accessory&quot;: &quot;mqttthing&quot;</code>, and codec files and <code>apply</code> expressions keep working.</p>
-        <ol class="moves"><li><h3>Uninstall homebridge-mqttthing</h3><p>Both plugins answer to the name mqttthing, so only one can be installed at a time.</p></li><li><h3>Install MQTT Thing EX</h3><p>From the Homebridge UI, or with npm.</p></li><li><h3>Restart Homebridge once</h3><p>Do it all in one go, with a single restart. Accessories keep their identity, so rooms, scenes and automations stay as they are.</p></li></ol>
+        <ol class="moves"><li><h3>Uninstall homebridge-mqttthing</h3><p>As long as the original is installed, it keeps serving your existing accessories.</p></li><li><h3>Install MQTT Thing EX</h3><p>From the Homebridge UI, or with npm.</p></li><li><h3>Restart Homebridge once</h3><p>Do it all in one go, with a single restart. Accessories keep their identity, so rooms, scenes and automations stay as they are.</p></li></ol>
         <p class="back">No re-pairing is needed. Homebridge identifies each accessory by its name, not by the plugin, and the names stay the same.</p>
       </div>
       <figure class="code">

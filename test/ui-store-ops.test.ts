@@ -1,10 +1,12 @@
 // Unit tests for the dual-container working-copy operations used by the
 // custom UI (ui/src/lib/store-ops.ts).
+import * as hapNodeJs from '@homebridge/hap-nodejs';
 import { describe, expect, it } from 'vitest';
 
 import type { ThingConfig } from '../src/config.js';
 import { parsePlatformDeviceJson } from '../ui/src/lib/config-ops.js';
 import { isUuid } from '../src/model/identity.js';
+import { OWN_ACCESSORY_ALIASES } from '../src/model/identity.js';
 import { accessoryUuid } from '../ui/src/lib/hap-uuid.js';
 import {
   allDevices,
@@ -97,6 +99,21 @@ describe('identity', () => {
     expect(identityUuid(accessory('Name', { id: 'Id' }), 'accessory')).toBe(accessoryUuid('Name'));
   });
 
+  it('hashes the alias of an accessory block exactly as config.json spells it', () => {
+    for (const alias of OWN_ACCESSORY_ALIASES) {
+      expect(identityUuid(accessory('Name', { accessory: alias }), 'accessory')).toBe(
+        hapNodeJs.uuid.generate(`${alias}:Name`),
+      );
+    }
+  });
+
+  it('hashes a uuid_base of an accessory block even when it is a UUID', () => {
+    const base = '27f5c75e-9541-4e0a-b614-6119e3add6e1';
+    expect(identityUuid(accessory('Name', { uuid_base: base }), 'accessory')).toBe(
+      hapNodeJs.uuid.generate(`mqttthing:${base}`),
+    );
+  });
+
   it('uses a UUID id as the accessory itself', () => {
     const uuid = accessoryUuid('Original Name');
     expect(identityUuid(device('Renamed', { id: uuid }), 'platform')).toBe(uuid);
@@ -167,6 +184,16 @@ describe('migration', () => {
     const s = store([config]);
     expect(migrateDevice(s, config)).toEqual({ ok: true, id: accessoryUuid('Original') });
     expect(config.id).toBe(accessoryUuid('Original'));
+  });
+
+  it('keeps the identity of a block under any alias', () => {
+    for (const alias of OWN_ACCESSORY_ALIASES) {
+      const config = accessory('Lamp', { accessory: alias });
+      const s = store([config]);
+      const uuid = hapNodeJs.uuid.generate(`${alias}:Lamp`);
+      expect(migrateDevice(s, config)).toEqual({ ok: true, id: uuid });
+      expect(identityUuid(config, 'platform')).toBe(uuid);
+    }
   });
 
   it('refuses when a platform device already has that identity', () => {

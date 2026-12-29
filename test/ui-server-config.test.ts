@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error plain-JS module without type declarations
 import {
+  MQTTTHING_ACCESSORIES,
   findMqttthingAccessoryBlocks,
   findMqttthingPlatformBlock,
   hashOfBlock,
@@ -15,6 +16,7 @@ import {
   validateAccessoryBlocks,
   writeAccessoryConfig,
 } from '../homebridge-ui/server-lib.mjs';
+import { ACCESSORY_ALIAS, OWN_ACCESSORY_ALIASES } from '../src/model/identity.js';
 
 const CONFIG_PATH = '/homebridge/config.json';
 
@@ -94,6 +96,15 @@ describe('findMqttthingAccessoryBlocks', () => {
     expect(found.map((entry: { index: number }) => entry.index)).toEqual([1, 3]);
   });
 
+  it('finds blocks under every alias of this plugin, but not the long form of another', () => {
+    const accessories = [...MQTTTHING_ACCESSORIES, 'homebridge-mqttthing.mqttthing'].map((accessory: string) => ({
+      accessory,
+      name: accessory,
+    }));
+    const found = findMqttthingAccessoryBlocks({ accessories });
+    expect(found.map((entry: { index: number }) => entry.index)).toEqual([0, 1, 2, 3]);
+  });
+
   it('copes with a missing or non-array accessories key', () => {
     expect(findMqttthingAccessoryBlocks({})).toEqual([]);
     expect(findMqttthingAccessoryBlocks({ accessories: 'nope' })).toEqual([]);
@@ -164,7 +175,7 @@ describe('readAccessoryConfig', () => {
   it('explains a platform block that uses the accessory alias by mistake', async () => {
     const fs = fakeFs({ platforms: [{ platform: 'mqttthing', devices: [{ name: 'Lamp' }] }] });
     await expect(readAccessoryConfig(fs.deps.readFile, CONFIG_PATH)).rejects.toThrow(
-      '"mqttthing" is the accessory alias',
+      '"mqttthing" is an accessory alias',
     );
   });
 
@@ -185,9 +196,19 @@ describe('readAccessoryConfig', () => {
 });
 
 describe('validateAccessoryBlocks', () => {
-  it('forces the accessory alias', () => {
+  it('replaces a foreign accessory alias with the one for new blocks', () => {
     const [validated] = validateAccessoryBlocks([{ accessory: 'wrong', name: 'A', type: 'switch' }]);
-    expect(validated.accessory).toBe('mqttthing');
+    expect(validated.accessory).toBe('mqttthing-ex');
+  });
+
+  it('never changes one of our own aliases into another, which HomeKit would see as a new accessory', () => {
+    const blocks = MQTTTHING_ACCESSORIES.map((accessory: string) => ({ accessory, name: 'A', type: 'switch' }));
+    expect(validateAccessoryBlocks(blocks)).toEqual(blocks);
+  });
+
+  it('knows the same aliases as the plugin', () => {
+    expect(MQTTTHING_ACCESSORIES).toEqual(OWN_ACCESSORY_ALIASES);
+    expect(MQTTTHING_ACCESSORIES[0]).toBe(ACCESSORY_ALIAS);
   });
 
   it('rejects anything that is not an array of objects', () => {
@@ -331,7 +352,7 @@ describe('writeAccessoryConfig', () => {
   it('refuses to write while a mistyped platform block is present', async () => {
     const fs = fakeFs({ platforms: [{ platform: 'mqttthing', devices: [{ name: 'Lamp' }] }] });
     await expect(writeAccessoryConfig(fs.deps, CONFIG_PATH, [block('A')], EMPTY_HASH)).rejects.toThrow(
-      'is the accessory alias',
+      'is an accessory alias',
     );
     expect(fs.ops).toEqual([]);
   });

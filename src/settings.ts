@@ -1,17 +1,17 @@
 import { createRequire } from 'node:module';
 
+import { ACCESSORY_ALIAS, LEGACY_ACCESSORY_ALIAS, PLATFORM_ALIAS } from './model/identity.js';
+
 export const PLUGIN_NAME = 'homebridge-mqttthing-ex';
 
-// The accessory name must stay "mqttthing" so existing config.json entries
-// ("accessory": "mqttthing") keep working without modification.
-export const ACCESSORY_NAME = 'mqttthing';
+export const ACCESSORY_NAME = ACCESSORY_ALIAS;
 
-// Platform mode is new, so it carries this plugin's own name: Homebridge
-// prefixes the platform's log messages with it, which is how a reader tells
-// which plugin is speaking. A device keeps its HomeKit UUID when it moves
-// into the platform regardless, because that identity is derived from
-// ACCESSORY_NAME, not from the platform alias.
-export const PLATFORM_NAME = 'mqttthing-ex';
+// The name homebridge-mqttthing registers too. Whether this plugin answers to
+// it as well is decided in legacy-name.ts.
+export const LEGACY_ACCESSORY_NAME = LEGACY_ACCESSORY_ALIAS;
+
+// Homebridge prefixes the platform's log messages with this name.
+export const PLATFORM_NAME = PLATFORM_ALIAS;
 
 const require = createRequire(import.meta.url);
 

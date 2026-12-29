@@ -56,7 +56,7 @@ Air Pressure must be in the range 700 to 1100 hPa.
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "airPressureSensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -92,7 +92,7 @@ The filter life level is used to indicate remaining filter life level in percent
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "airPurifier",
     "name": "<name of device>",
     "url": "<url of MQTT server (optional)>",
@@ -136,7 +136,7 @@ History records need to be cleared when Migrating from Room 1 to Room 2 because 
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "airQualitySensor",
     "name": "<name of device>",
     "serviceNames": {
@@ -181,7 +181,7 @@ Charging state can be `NOT_CHARGING`, `CHARGING` or `NOT_CHARGEABLE`. To use dif
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "battery",
     "name": "<name of battery>",
     "topics":
@@ -201,7 +201,7 @@ Carbon dioxide detected state can be `NORMAL` or `ABNORMAL`. To use different va
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "carbonDioxideSensor",
     "name": "<name of device>",
     "topics":
@@ -226,7 +226,7 @@ Note that the level topics of this accessory are spelled with a lower-case 'c' (
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "carbonMonoxideSensor",
     "name": "<name of device>",
     "topics":
@@ -253,7 +253,7 @@ If `history` is enabled, this plugin will count the number of openings and offer
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "contactSensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -286,7 +286,7 @@ The water level is used to indicate the amount of water in the bucket.
 
 ```javascript
 {
-  "accessory": "mqttthing",
+  "accessory": "mqttthing-ex",
   "type": "dehumidifier", 
   "name": "<name of sensor>", 
   "url": "<url of MQTT server (optional)>", 
@@ -316,7 +316,7 @@ Door position state can be **DECREASING**, **INCREASING** or **STOPPED**. By def
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "door",
     "name": "<name of device>",
     "topics":
@@ -343,7 +343,7 @@ Doorbell ring switch state can be `SINGLE_PRESS`, `DOUBLE_PRESS` or `LONG_PRESS`
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "doorbell",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -376,7 +376,7 @@ Set `confirmationPeriodms` to enable publishing confirmation for `setOn`/`getOn`
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "fan",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -414,7 +414,7 @@ Fan rotation direction is 0 for clockwise or 1 for anticlockwise.
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "fanv2",
     "name": "<name of device>",
     "url": "<url of MQTT server (optional)>",
@@ -460,7 +460,7 @@ Lock target state can be **UNSECURED** or **SECURED**. By default, these use val
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "garageDoorOpener",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -538,7 +538,7 @@ Configure cooling threshold temperature unless target heater/cooler states exclu
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "heaterCooler",
     "name": "<name of device>",
     "url": "<url of MQTT server (optional)>",
@@ -584,7 +584,7 @@ Current relative humidity must be in the range 0 to 100 percent with no decimal 
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "humiditySensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -618,7 +618,7 @@ The default run time defaults to between 5 minutes and 1 hour (in 5 minute incre
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "irrigationSystem",
     "name": "<name of system>",
     "url": "<url of MQTT server (optional)>",
@@ -677,7 +677,7 @@ The optional water level is a percentage (0-100).
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "leakSensor",
     "name": "<name of sensor>",
     "topics":
@@ -717,7 +717,7 @@ When using colour temperature directly (through the `setColorTemperature` topic)
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "lightbulb",
     "name": "<name of lightbulb>",
     "url": "<url of MQTT server (optional)>",
@@ -770,7 +770,7 @@ Current ambient light level must be in the range 0.0001 Lux to 100000 Lux to a m
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "lightSensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -800,7 +800,7 @@ Lock target state can be **UNSECURED** or **SECURED**. By default, these use val
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "lockMechanism",
     "name": "<name of sensor>",
     "topics":
@@ -830,7 +830,7 @@ Lock target state can be **UNSECURED** or **SECURED**. By default, these use val
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "microphone",
     "name": "<name of sensor>",
     "topics":
@@ -848,7 +848,7 @@ Lock target state can be **UNSECURED** or **SECURED**. By default, these use val
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "motionSensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -879,7 +879,7 @@ and False (or 0) maps to `OCCUPANCY_NOT_DETECTED` (not triggered). To use differ
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "occupancySensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -912,7 +912,7 @@ Set `confirmationPeriodms` to enable publishing confirmation for `setOn`/`getOn`
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "outlet",
     "name": "<name of outlet>",
     "url": "<url of MQTT server (optional)>",
@@ -958,7 +958,7 @@ Configure `restrictTargetState` to an array of integers to restrict the target s
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "securitySystem",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -1006,7 +1006,7 @@ and False (or 0) maps to `SMOKE_NOT_DETECTED`. To use different MQTT values, con
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "smokeSensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -1033,7 +1033,7 @@ and False (or 0) maps to `SMOKE_NOT_DETECTED`. To use different MQTT values, con
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "speaker",
     "name": "<name of sensor>",
     "topics":
@@ -1063,7 +1063,7 @@ The **switchValues** and **restrictSwitchValues** options also support an array 
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "statelessProgrammableSwitch",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -1080,7 +1080,7 @@ The **switchValues** and **restrictSwitchValues** options also support an array 
 
 // Multi-button switch
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "statelessProgrammableSwitch",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -1119,7 +1119,7 @@ Set `confirmationPeriodms` to enable publishing confirmation for `setOn`/`getOn`
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "switch",
     "name": "<name of switch>",
     "url": "<url of MQTT server (optional)>",
@@ -1149,7 +1149,7 @@ To send remote key commands (`setRemoteKey`), you can use the remote control wit
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "television",
     "name": "<name of TV>",
     "url": "<url of MQTT server (optional)>",
@@ -1188,7 +1188,7 @@ Current temperature is specified in degrees Celsius, to a maximum of 1dp.
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "temperatureSensor",
     "name": "<name of sensor>",
     "url": "<url of MQTT server (optional)>",
@@ -1227,7 +1227,7 @@ Configure `restrictHeatingCoolingState` to an array of integers to restrict the 
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "thermostat",
     "name": "<name of device>",
     "url": "<url of MQTT server (optional)>",
@@ -1277,7 +1277,7 @@ Configuring `turnOffAfterms` causes the valve to turn off automatically the spec
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "valve",
     "valveType": "<valve type>",
     "name": "<name of valve>",
@@ -1323,7 +1323,7 @@ Weather condition and wind direction are custom string values.
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "weatherStation",
     "name": "<name of sensor>",
     "serviceNames": {
@@ -1368,7 +1368,7 @@ Window position state can be **DECREASING**, **INCREASING** or **STOPPED**. By d
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "window",
     "name": "<name of device>",
     "topics":
@@ -1395,7 +1395,7 @@ Window covering position state can be **DECREASING**, **INCREASING** or **STOPPE
 
 ```javascript
 {
-    "accessory": "mqttthing",
+    "accessory": "mqttthing-ex",
     "type": "windowCovering",
     "name": "<name of device>",
     "topics":

@@ -75,7 +75,7 @@
       <div class="intro">
         <h2 id="h-same">直接換過來，不必從頭再來</h2>
         <p>從 homebridge-mqttthing 轉過來嗎？<code>config.json</code> 完全不用動。配件區塊照樣寫 <code>&quot;accessory&quot;: &quot;mqttthing&quot;</code>，codec 檔案和 <code>apply</code> 運算式也都照常運作。</p>
-        <ol class="moves"><li><h3>移除 homebridge-mqttthing</h3><p>兩個外掛都使用 mqttthing 這個名稱，同時只能安裝其中一個。</p></li><li><h3>安裝 MQTT Thing EX</h3><p>從 Homebridge UI 安裝，或使用 npm。</p></li><li><h3>重新啟動 Homebridge 一次</h3><p>一次做完，只重新啟動一次。配件的身分不變，房間、場景和自動化都會保留。</p></li></ol>
+        <ol class="moves"><li><h3>移除 homebridge-mqttthing</h3><p>只要原本的外掛還在，既有的配件就會繼續由它負責。</p></li><li><h3>安裝 MQTT Thing EX</h3><p>從 Homebridge UI 安裝，或使用 npm。</p></li><li><h3>重新啟動 Homebridge 一次</h3><p>一次做完，只重新啟動一次。配件的身分不變，房間、場景和自動化都會保留。</p></li></ol>
         <p class="back">不需要重新配對。Homebridge 是以配件名稱來辨識配件，而不是外掛，名稱沒變，配件就還是同一個。</p>
       </div>
       <figure class="code">

@@ -124,32 +124,32 @@ describe('ui-lib: non-destructive round-trip', () => {
 
 describe('ui-lib: parseAccessoryJson', () => {
   it('rejects empty and whitespace-only text', () => {
-    expect(parseAccessoryJson('').error).toBe('The configuration must not be empty.');
-    expect(parseAccessoryJson('  \n\t ').error).toBe('The configuration must not be empty.');
+    expect(parseAccessoryJson('', 'mqttthing').error).toBe('The configuration must not be empty.');
+    expect(parseAccessoryJson('  \n\t ', 'mqttthing').error).toBe('The configuration must not be empty.');
   });
 
   it('rejects syntactically invalid JSON with the parser message', () => {
-    const result = parseAccessoryJson('{ "name": ');
+    const result = parseAccessoryJson('{ "name": ', 'mqttthing');
     expect(result.config).toBeUndefined();
     expect(result.error).toMatch(/^Invalid JSON: /);
   });
 
   it('rejects non-object documents', () => {
-    expect(parseAccessoryJson('42').error).toBe('The configuration must be a single JSON object.');
-    expect(parseAccessoryJson('"switch"').error).toBe('The configuration must be a single JSON object.');
-    expect(parseAccessoryJson('null').error).toBe('The configuration must be a single JSON object.');
-    expect(parseAccessoryJson('[{"name":"x"}]').error).toBe('The configuration must be a single JSON object.');
+    expect(parseAccessoryJson('42', 'mqttthing').error).toBe('The configuration must be a single JSON object.');
+    expect(parseAccessoryJson('"switch"', 'mqttthing').error).toBe('The configuration must be a single JSON object.');
+    expect(parseAccessoryJson('null', 'mqttthing').error).toBe('The configuration must be a single JSON object.');
+    expect(parseAccessoryJson('[{"name":"x"}]', 'mqttthing').error).toBe('The configuration must be a single JSON object.');
   });
 
   it('requires a non-empty name and type', () => {
-    expect(parseAccessoryJson('{"type":"switch"}').error).toBe('The configuration must have a non-empty "name" property.');
-    expect(parseAccessoryJson('{"name":" ","type":"switch"}').error).toBe('The configuration must have a non-empty "name" property.');
-    expect(parseAccessoryJson('{"name":"x"}').error).toBe('The configuration must have a non-empty "type" property.');
-    expect(parseAccessoryJson('{"name":"x","type":""}').error).toBe('The configuration must have a non-empty "type" property.');
+    expect(parseAccessoryJson('{"type":"switch"}', 'mqttthing').error).toBe('The configuration must have a non-empty "name" property.');
+    expect(parseAccessoryJson('{"name":" ","type":"switch"}', 'mqttthing').error).toBe('The configuration must have a non-empty "name" property.');
+    expect(parseAccessoryJson('{"name":"x"}', 'mqttthing').error).toBe('The configuration must have a non-empty "type" property.');
+    expect(parseAccessoryJson('{"name":"x","type":""}', 'mqttthing').error).toBe('The configuration must have a non-empty "type" property.');
   });
 
-  it('accepts a valid object, forcing the accessory alias back to mqttthing', () => {
-    const result = parseAccessoryJson('{"name":"Light","type":"switch","topics":{"setOn":"a/set"}}');
+  it('accepts a valid object, forcing the accessory alias back to the one the block has', () => {
+    const result = parseAccessoryJson('{"name":"Light","type":"switch","topics":{"setOn":"a/set"}}', 'mqttthing');
     expect(result.error).toBeUndefined();
     expect(result.config).toEqual({
       accessory: 'mqttthing',
@@ -157,8 +157,12 @@ describe('ui-lib: parseAccessoryJson', () => {
       type: 'switch',
       topics: { setOn: 'a/set' },
     });
-    const overridden = parseAccessoryJson('{"accessory":"other","name":"x","type":"switch"}');
+    const overridden = parseAccessoryJson('{"accessory":"other","name":"x","type":"switch"}', 'mqttthing');
     expect(overridden.config?.accessory).toBe('mqttthing');
+    // pasting a documented example must not turn the block into another HomeKit accessory
+    const pasted = '{"accessory":"mqttthing-ex","name":"x","type":"switch"}';
+    expect(parseAccessoryJson(pasted, 'mqttthing').config?.accessory).toBe('mqttthing');
+    expect(parseAccessoryJson(pasted, 'mqttthing-ex').config?.accessory).toBe('mqttthing-ex');
   });
 });
 

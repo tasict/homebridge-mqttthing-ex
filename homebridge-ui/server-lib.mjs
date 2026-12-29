@@ -10,8 +10,17 @@ export const BUILT_IN_CODECS = ['json', 'shellyAMAX'];
 /** Alias of the platform block this plugin owns. */
 export const MQTTTHING_PLATFORM = 'mqttthing-ex';
 
-/** Alias of the legacy accessory blocks this plugin owns. */
-export const MQTTTHING_ACCESSORY = 'mqttthing';
+/**
+ * Aliases of the accessory blocks this plugin owns, the one for new blocks
+ * first (OWN_ACCESSORY_ALIASES in src/model/identity.ts). "mqttthing" is what
+ * homebridge-mqttthing uses, and this plugin before 2.1.
+ */
+export const MQTTTHING_ACCESSORIES = [
+  'mqttthing-ex',
+  'homebridge-mqttthing-ex.mqttthing-ex',
+  'mqttthing',
+  'homebridge-mqttthing-ex.mqttthing',
+];
 
 /** Refuse blocks beyond this size - a sanity limit, not a real-world one. */
 export const MAX_BLOCK_CHARS = 2_000_000;
@@ -73,9 +82,8 @@ function errorMessage(err) {
 //
 // The platform block is managed by homebridge-config-ui-x itself
 // (getPluginConfig/updatePluginConfig, driven by the schema's platform
-// pluginType). Legacy "accessory": "mqttthing" entries are invisible to that
-// API, so they are read and written here - carefully: this is the user's whole
-// config.json.
+// pluginType). Accessory blocks are invisible to that API, so they are read and
+// written here - carefully: this is the user's whole config.json.
 
 /** Content hash of a block or block list, used to detect concurrent edits. */
 export function hashOfBlock(block) {
@@ -101,7 +109,7 @@ export function findMqttthingPlatformBlock(config) {
   return platforms.find((block) => block && typeof block === 'object' && block.platform === MQTTTHING_PLATFORM) ?? null;
 }
 
-/** Every "mqttthing" entry of accessories[], with its position. */
+/** Every accessories[] entry this plugin owns, with its position. */
 export function findMqttthingAccessoryBlocks(config) {
   const accessories = config === null || typeof config !== 'object' ? undefined : config.accessories;
   if (!Array.isArray(accessories)) {
@@ -109,7 +117,7 @@ export function findMqttthingAccessoryBlocks(config) {
   }
   const found = [];
   accessories.forEach((block, index) => {
-    if (block && typeof block === 'object' && block.accessory === MQTTTHING_ACCESSORY) {
+    if (block && typeof block === 'object' && MQTTTHING_ACCESSORIES.includes(block.accessory)) {
       found.push({ block, index });
     }
   });
@@ -117,8 +125,8 @@ export function findMqttthingAccessoryBlocks(config) {
 }
 
 /**
- * The accessory alias is "mqttthing" and the platform alias is
- * "mqttthing-ex", which is easy to mix up. A platforms[] entry using the
+ * Accessory blocks may use the alias "mqttthing", while the platform alias is
+ * always "mqttthing-ex", which is easy to mix up. A platforms[] entry using the
  * accessory alias is reported rather than ignored: Homebridge cannot load it,
  * and silently showing "no platform block" would send the user round in
  * circles. Only entries that look like ours (a devices array) are claimed.
@@ -134,7 +142,7 @@ function assertNoMistypedBlock(config) {
   if (mistyped) {
     throw new Error(
       'config.json has a platform block with "platform": "mqttthing", which Homebridge cannot load. ' +
-        `The platform alias is "${MQTTTHING_PLATFORM}" - "mqttthing" is the accessory alias. ` +
+        `The platform alias is "${MQTTTHING_PLATFORM}" - "mqttthing" is an accessory alias. ` +
         'Rename it in the JSON config editor.',
     );
   }
@@ -209,10 +217,11 @@ export function validateAccessoryBlocks(blocks) {
     if (typeof block.type !== 'string' || block.type.trim() === '') {
       throw new Error(`accessories[${index}] ("${block.name}") must have a non-empty "type".`);
     }
-    // The alias is what makes Homebridge hand the block to this plugin, and
-    // it is also half of the accessory's HomeKit identity, so it is forced
-    // rather than trusted.
-    return { ...block, accessory: MQTTTHING_ACCESSORY };
+    // The alias is what makes Homebridge hand the block to this plugin, so a
+    // foreign one is replaced. It is also half of the accessory's HomeKit
+    // identity, so one of our own is never changed into another.
+    const accessory = MQTTTHING_ACCESSORIES.includes(block.accessory) ? block.accessory : MQTTTHING_ACCESSORIES[0];
+    return { ...block, accessory };
   });
 
   if (JSON.stringify(validated).length > MAX_BLOCK_CHARS) {
@@ -225,7 +234,7 @@ export function validateAccessoryBlocks(blocks) {
 function skeletonWithoutOurAccessories(config) {
   const accessories = Array.isArray(config.accessories)
     ? config.accessories.filter(
-        (block) => !(block && typeof block === 'object' && block.accessory === MQTTTHING_ACCESSORY),
+        (block) => !(block && typeof block === 'object' && MQTTTHING_ACCESSORIES.includes(block.accessory)),
       )
     : config.accessories;
   return JSON.stringify({ ...config, accessories });

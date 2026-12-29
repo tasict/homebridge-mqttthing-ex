@@ -267,10 +267,11 @@ export type ParsedAccessoryJson =
 /**
  * Parse and validate the text of the "Edit as JSON" editor. Accepts only a
  * non-empty, syntactically valid JSON object with a non-empty name and
- * type; the accessory alias is forced back to "mqttthing" so a pasted
- * fragment cannot detach the block from the plugin on save.
+ * type; the accessory alias is forced back to the one the block has, so a
+ * pasted fragment can neither detach the block from the plugin on save nor
+ * turn it into a different HomeKit accessory.
  */
-export function parseAccessoryJson(text: string): ParsedAccessoryJson {
+export function parseAccessoryJson(text: string, currentAlias: string): ParsedAccessoryJson {
   if (text.trim() === '') {
     return { error: 'The configuration must not be empty.' };
   }
@@ -290,7 +291,7 @@ export function parseAccessoryJson(text: string): ParsedAccessoryJson {
   if (typeof config.type !== 'string' || config.type.trim() === '') {
     return { error: 'The configuration must have a non-empty "type" property.' };
   }
-  config.accessory = 'mqttthing';
+  config.accessory = currentAlias;
   return { config };
 }
 
@@ -306,7 +307,7 @@ export type ParsedPlatformDeviceJson =
  * different accessory.
  */
 export function parsePlatformDeviceJson(text: string, currentId: string | undefined): ParsedPlatformDeviceJson {
-  const parsed = parseAccessoryJson(text);
+  const parsed = parseAccessoryJson(text, '');
   if (parsed.error !== undefined) {
     return { error: parsed.error };
   }

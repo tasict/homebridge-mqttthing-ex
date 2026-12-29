@@ -9,20 +9,42 @@
 // where crypto.subtle is unavailable over plain HTTP), and those two are
 // pinned against each other in test/ui-hap-uuid.test.ts.
 
-/** Alias of accessory blocks: unchanged from the plugin this one succeeds. */
-export const ACCESSORY_ALIAS = 'mqttthing';
+/** Alias of accessory blocks. */
+export const ACCESSORY_ALIAS = 'mqttthing-ex';
+
+/**
+ * Alias of accessory blocks written for homebridge-mqttthing, or by this
+ * plugin before 2.1. It must never be rewritten in an existing block:
+ * Homebridge hashes the alias into the accessory's UUID, so HomeKit would see
+ * a new accessory in place of the old one.
+ */
+export const LEGACY_ACCESSORY_ALIAS = 'mqttthing';
 
 /** Alias of the platform block. Also the prefix of its log messages. */
 export const PLATFORM_ALIAS = 'mqttthing-ex';
 
-/** Homebridge hashes the accessory alias together with the seed. */
-export const IDENTITY_PREFIX = `${ACCESSORY_ALIAS}:`;
+/**
+ * Hashed together with a platform device's seed. A fixed part of every such
+ * device's identity, not an alias: it stays what it is whatever the aliases
+ * are called.
+ */
+export const IDENTITY_PREFIX = 'mqttthing:';
+
+/**
+ * Every value of `accessory` that Homebridge can hand to this plugin: each
+ * alias as it is, and in the long form that names the plugin too.
+ */
+export const OWN_ACCESSORY_ALIASES: readonly string[] = [ACCESSORY_ALIAS, LEGACY_ACCESSORY_ALIAS].flatMap((alias) => [
+  alias,
+  `homebridge-mqttthing-ex.${alias}`,
+]);
 
 /** Which configuration container an entry lives in. */
 export type DeviceSource = 'accessory' | 'platform';
 
 /** Just enough of a configuration entry to identify it. */
 export interface IdentityFields {
+  accessory?: unknown;
   id?: unknown;
   uuid_base?: unknown;
   name?: unknown;
@@ -55,4 +77,13 @@ export function identitySeed(config: IdentityFields, source: DeviceSource): stri
     }
   }
   return text(config.uuid_base) ?? String(config.name ?? '');
+}
+
+/**
+ * What Homebridge hashes into the UUID of an accessory block: the alias
+ * exactly as the block spells it, then `uuid_base` or the name. Always hashed,
+ * even when the seed looks like a UUID.
+ */
+export function accessoryBlockHashInput(config: IdentityFields): string {
+  return `${String(config.accessory ?? ACCESSORY_ALIAS)}:${identitySeed(config, 'accessory')}`;
 }

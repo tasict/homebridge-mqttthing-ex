@@ -200,7 +200,7 @@ export function generateConfigSchema(): Record<string, unknown> {
     singular: true,
     headerDisplay:
       'This fallback form edits the platform block. The plugin ships a settings UI of its own that ' +
-      'supersedes it, and that is also where legacy "accessory": "mqttthing" entries are managed - ' +
+      'supersedes it, and that is also where accessory blocks are managed - ' +
       'see the Platform mode section of the README.',
     schema: {
       type: 'object',

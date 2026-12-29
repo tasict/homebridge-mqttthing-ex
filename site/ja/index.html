@@ -75,7 +75,7 @@
       <div class="intro">
         <h2 id="h-same">最初からやり直さずに乗り換え</h2>
         <p>homebridge-mqttthing から移行しますか？ <code>config.json</code> はそのままで大丈夫です。アクセサリブロックは <code>&quot;accessory&quot;: &quot;mqttthing&quot;</code> のまま、コーデックファイルや <code>apply</code> 式もそのまま動きます。</p>
-        <ol class="moves"><li><h3>homebridge-mqttthing をアンインストール</h3><p>どちらのプラグインも mqttthing という名前を使うため、同時にはひとつしかインストールできません。</p></li><li><h3>MQTT Thing EX をインストール</h3><p>Homebridge UI から、または npm でインストールします。</p></li><li><h3>Homebridge を 1 回だけ再起動</h3><p>再起動 1 回でまとめて行ってください。アクセサリの識別情報は変わらないので、部屋・シーン・オートメーションもそのまま残ります。</p></li></ol>
+        <ol class="moves"><li><h3>homebridge-mqttthing をアンインストール</h3><p>元のプラグインが残っているあいだは、既存のアクセサリは引き続きそちらが受け持ちます。</p></li><li><h3>MQTT Thing EX をインストール</h3><p>Homebridge UI から、または npm でインストールします。</p></li><li><h3>Homebridge を 1 回だけ再起動</h3><p>再起動 1 回でまとめて行ってください。アクセサリの識別情報は変わらないので、部屋・シーン・オートメーションもそのまま残ります。</p></li></ol>
         <p class="back">ペアリングのやり直しは不要です。Homebridge はアクセサリをプラグインではなく名前で識別するので、名前が同じなら同じアクセサリのままです。</p>
       </div>
       <figure class="code">

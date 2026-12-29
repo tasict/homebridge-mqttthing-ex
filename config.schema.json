@@ -2,7 +2,7 @@
   "pluginAlias": "mqttthing-ex",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "This fallback form edits the platform block. The plugin ships a settings UI of its own that supersedes it, and that is also where legacy \"accessory\": \"mqttthing\" entries are managed - see the Platform mode section of the README.",
+  "headerDisplay": "This fallback form edits the platform block. The plugin ships a settings UI of its own that supersedes it, and that is also where accessory blocks are managed - see the Platform mode section of the README.",
   "customUi": true,
   "customUiPath": "./homebridge-ui",
   "schema": {
