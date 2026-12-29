@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.1.1
+
+### Fixed
+
+- **The bundled codecs `json` and `shellyAMAX` could not be loaded**, and an
+  accessory using one did not work.
+- **A counter file damaged by a power failure stopped Homebridge at every
+  start.** This concerns contact sensors and outlets with `history`. The counter
+  now starts again from 0, with a warning in the log. The file is also replaced
+  as a whole when it is saved, which makes damage much less likely.
+- An empty history file, also left by a power failure, kept new history from
+  being recorded.
+- **Platform mode: a mistake in a device's settings could cost its automations**,
+  because the services were removed before the new ones were created. The
+  accessory now stays as it was until the mistake is corrected. That is also the
+  case when `name` or `type` is missing, or `devices` is missing or not a list,
+  which used to remove the accessory from HomeKit.
+- A new device whose settings give no services is no longer added to HomeKit as
+  an empty accessory.
+
+### Security
+
+- `logMqtt` logs only the host and port of the broker. It used to log the URL and
+  the connection options except `password`, and those can contain a password or a
+  key too.
+- The error for a broker URL that cannot be used no longer quotes the URL.
+
 ## 2.1.0
 
 ### Changed

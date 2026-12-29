@@ -4,6 +4,32 @@ What each release means for you, in prose. For the terse per-version list —
 which is also what the Homebridge UI shows under the plugin's changelog — see
 [CHANGELOG.md](CHANGELOG.md).
 
+### Version 2.1.1
+
+Fixes for four problems that the Homebridge team found while reviewing the
+plugin. Nothing in your `config.json` needs to change.
+
+**The two bundled codecs work again.** `json` and `shellyAMAX` could not be
+loaded, so an accessory using one of them did nothing. Codecs of your own were
+not affected.
+
+**A power failure no longer keeps Homebridge from starting.** Contact sensors
+and outlets with `history` keep a counter in a small file. If the power failed
+while it was being written, Homebridge stopped at every start until the file was
+deleted. Such a file is now ignored, with a warning, and the counter starts
+again from 0. The file is also saved in a way that makes damage much less likely.
+
+**A typing mistake no longer costs your automations.** In platform mode, a
+mistake in a device's settings could leave its accessory empty or remove it, and
+HomeKit then forgets its room, scenes and automations. The accessory now stays
+as it was and works again once the mistake is corrected. The log says what is
+wrong.
+
+**The log no longer shows how you log in to your broker.** With `logMqtt` on, the
+plugin wrote the broker's URL and the connection options to the log, leaving out
+only the `password` setting. It now writes only the host and port. If you have shared such a log and your password
+was part of the `url`, or you use a private key, consider replacing it.
+
 ### Version 2.1.0
 
 Two changes that came out of the Homebridge team's review of this plugin.
