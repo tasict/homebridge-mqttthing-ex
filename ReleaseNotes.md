@@ -4,6 +4,28 @@ What each release means for you, in prose. For the terse per-version list —
 which is also what the Homebridge UI shows under the plugin's changelog — see
 [CHANGELOG.md](CHANGELOG.md).
 
+### Version 2.1.2
+
+The Home app no longer shows a state that nobody has confirmed. Nothing in your
+`config.json` needs to change.
+
+**Garage doors, locks and security systems say "No Response" until their state is
+known.** After a restart, a garage door was shown as closed, a lock as unlocked
+and an alarm as disarmed until the first message arrived, whatever their real
+state was. If one of yours now has no response for a long time after a restart,
+the device only publishes its state when it changes, and until then the Home app
+may not let you control it. Let the device publish with the MQTT *retain* flag,
+and the state is there at once.
+
+**A command that did not get through is taken back.** Since version 2.1.0 a
+command is dropped if the broker stays away for more than 5 seconds. The Home app
+still showed the new state, for example a closed door that had never moved. It now
+goes back to the previous state.
+
+**The `shellyAMAX` codec says that it needs Shelly Gen 1.** With later
+generations, arming the alarm seemed to work although nothing was sent. The log
+now says so, and the alarm keeps its real state.
+
 ### Version 2.1.1
 
 Fixes for four problems that the Homebridge team found while reviewing the

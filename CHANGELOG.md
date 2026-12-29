@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.1.2
+
+### Changed
+
+- **A garage door, lock or security system has "No Response" after a restart
+  until it has reported its state.** It used to be shown as closed, unlocked or
+  disarmed, so an open door could look closed. While there is no response, the
+  Home app may not let you control the accessory. If that lasts, let the device
+  publish its state with the MQTT *retain* flag. Accessories without a topic for
+  their state are shown as before.
+- Until its target state is known, such an accessory takes it from the current
+  state. A closed garage door is no longer shown as opening after a restart.
+
+### Fixed
+
+- **A command that was dropped because the broker was away stayed visible in the
+  Home app**, as if it had been carried out. The accessory now goes back to the
+  last state it was known to have. This also applies to a command that a full
+  publish queue discards, and to one that an `apply` function or codec fails to
+  encode.
+- **The `shellyAMAX` codec seemed to arm an alarm on Shelly devices other than
+  Gen 1**, although nothing was sent. It now logs an error saying that only Gen 1
+  is supported, and the alarm goes back to its previous state.
+- `shellyAMAX` did not report a disarmed alarm after a restart until the arming
+  delay was over, or never without `ArmingDelay`.
+
 ## 2.1.1
 
 ### Fixed
