@@ -217,6 +217,17 @@ describe('migration', () => {
     expect(s.platform).toBeNull();
   });
 
+  it('refuses while the platform runs in a child bridge', () => {
+    const config = accessory('Lamp');
+    const s = store([config], { _bridge: { username: '0E:11:22:33:44:55' } });
+
+    const result = migrateSelected(s, [config]);
+    expect(result).toEqual({ migrated: 0, skipped: [{ name: 'Lamp', reason: expect.stringContaining('new accessory') }] });
+    expect(s.legacy).toEqual([config]);
+    expect(config.accessory).toBe('mqttthing');
+    expect(s.platform!.devices).toEqual([]);
+  });
+
   it('refuses a device that is not a legacy accessory', () => {
     const config = device('Lamp');
     const s = store([], { devices: [config] });
@@ -404,6 +415,17 @@ describe('duplicate identity findings', () => {
     expect(findings.get(legacy)).toContain('platform device');
     expect(findings.get(platformDevice)).toContain('accessory block');
     expect(findings.size).toBe(2);
+  });
+
+  it('says that both are in HomeKit when they run on different bridges', () => {
+    const _bridge = { username: '0E:11:22:33:44:55' };
+    for (const [own, platform] of [[{ _bridge }, {}], [{}, { _bridge }]]) {
+      const legacy = accessory('Lamp', own);
+      const platformDevice = device('Lamp', { id: accessoryUuid('Lamp') });
+      const findings = duplicateIdentityFindings(store([legacy], { devices: [platformDevice], ...platform }));
+      expect(findings.get(legacy)).toContain('in HomeKit twice');
+      expect(findings.get(platformDevice)).toContain('in HomeKit twice');
+    }
   });
 
   it('finds nothing without a platform block', () => {

@@ -424,6 +424,31 @@ describe('MqttThingPlatform diagnostics', () => {
     }
   });
 
+  it('says whether HomeKit gets one or both when a device is configured twice', () => {
+    const configPath = path.join(os.tmpdir(), `mqttthing-platform-bridge-test-${process.pid}.json`);
+    const _bridge = { username: '0E:11:22:33:44:55' };
+    const [, script] = process.argv;
+    const warning = (own: object, homebridgeScript = script) => {
+      process.argv[1] = homebridgeScript;
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ accessories: [{ accessory: 'mqttthing', name: 'Sw1', type: 'switch', ...own }] }),
+      );
+      const config = { mqttOptions: quiet, devices: [{ name: 'Sw1', type: 'switch' }] };
+      return makePlatform(config, harness(configPath)).messages.join('\n');
+    };
+    try {
+      expect(warning({})).toContain('skips the platform device');
+      for (const text of [warning({ _bridge }), warning({}, '/homebridge/dist/childBridgeFork.js')]) {
+        expect(text).toContain('it is in HomeKit twice');
+        expect(text).not.toContain('skips the platform device');
+      }
+    } finally {
+      process.argv[1] = script;
+      fs.unlinkSync(configPath);
+    }
+  });
+
   it('compares accessory blocks by the identity their alias gives them', () => {
     const configPath = path.join(os.tmpdir(), `mqttthing-platform-alias-test-${process.pid}.json`);
     fs.writeFileSync(

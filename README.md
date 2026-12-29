@@ -167,7 +167,8 @@ page; then restart Homebridge. While platform changes are pending, the
 Homebridge UI's own Save button is greyed out, because it would only save
 part of the configuration.
 
-**No HomeKit re-pairing is needed.** Homebridge identifies an accessory block
+**No HomeKit re-pairing is needed**, as long as no
+[child bridge](#child-bridges) is involved. Homebridge identifies an accessory block
 by `uuid.generate(accessory + ":" + (uuid_base || name))`. Moving a device writes
 exactly that UUID into its `id`, and a platform device whose `id` is already a
 UUID *is* that accessory — nothing is hashed a second time. The device
@@ -180,8 +181,9 @@ hand-written `"id": "living-room"` behaves the same way a name does.
 Notes:
 
 - Do not configure the same device in both `accessories[]` and `devices[]`.
-  Homebridge publishes the accessory and skips the platform copy; the plugin
-  warns about it in the log, and the UI flags both entries.
+  Homebridge publishes the accessory and skips the platform copy, or shows
+  both in HomeKit if they run on different bridges. The plugin warns about it
+  in the log, and the UI flags both entries.
 - The `id` is written once, when a device is created or moved. Changing it
   later makes HomeKit treat the device as new, which is why the UI only
   allows it through "Edit as JSON" with an explicit confirmation.
@@ -189,17 +191,30 @@ Notes:
   its entry into `accessories[]` in config.json and restore the `"accessory"`
   value it had, `"mqttthing"` or `"mqttthing-ex"` (drop `id` only if it equals
   the name).
-- **Accessories running in their own child bridge are the one exception to
-  the no-re-pairing guarantee.** Homebridge supports `_bridge` on whole
-  accessory and platform blocks, not on individual platform devices, so such
-  an accessory cannot keep its own child bridge. Each child bridge is paired
-  separately in HomeKit, so removing one means pairing it again. The UI
-  therefore refuses to move these accessories and says why; move the whole
-  platform into a child bridge instead, which the Homebridge UI offers for the
-  platform block in its usual place.
 - On a shared connection the last-will message names the platform rather than
   a single device, and `logMqtt` on any device logs the received messages of
   every device on that connection.
+
+### Child bridges
+
+Every bridge is paired separately in HomeKit, and the rooms, scenes and
+automations of an accessory belong to the bridge it was paired through. **An
+accessory that changes to another bridge is a new accessory to HomeKit**,
+whatever its `id`. The UI therefore refuses to move an accessory into the
+platform block, and says why, in two cases:
+
+- **The accessory runs in its own child bridge.** Homebridge supports `_bridge`
+  on whole accessory and platform blocks, not on individual platform devices,
+  so the accessory would have to leave its bridge.
+- **The platform runs in a child bridge.** The accessory would have to leave the
+  main bridge for that one.
+
+Accessory mode stays fully supported, so these accessories can simply stay where
+they are.
+
+For the same reason, putting the platform into a child bridge, or taking it out
+again, makes all its devices new to HomeKit. If you want the platform in a child
+bridge, set that up before you add devices to it.
 
 ## What's new compared to homebridge-mqttthing
 

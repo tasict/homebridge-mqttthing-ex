@@ -71,11 +71,19 @@ export function isOriginalLoaded(pluginRoot: string): boolean {
   }
 }
 
+/**
+ * Whether this process serves a child bridge. The configuration does not tell:
+ * Homebridge removes "_bridge" before it hands a block to the plugin.
+ */
+export function isChildBridgeProcess(): boolean {
+  return path.basename(process.argv[1] ?? '').startsWith('childBridgeFork');
+}
+
 export function legacyNameDecision(api: API): LegacyNameDecision {
   // A child bridge process loads a single plugin, the one the main process
   // has already picked for its accessories. Nothing can clash there, and
   // config.json may have changed since that choice was made.
-  if (path.basename(process.argv[1] ?? '').startsWith('childBridgeFork')) {
+  if (isChildBridgeProcess()) {
     return 'register';
   }
 

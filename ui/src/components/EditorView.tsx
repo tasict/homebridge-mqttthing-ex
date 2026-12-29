@@ -224,7 +224,7 @@ export function EditorView({ config, store, touch, onBack, onOpen }: Props) {
               Moved to the platform block (id <span class="mqx-mono">{moved}</span>). Use{' '}
               <strong>Save all changes</strong> at the top of this page to write it.
             </div>
-          ) : (
+          ) : eligibility.movable ? (
             <>
               <div class="mqx-desc mb-2">
                 This {terms.singular} is configured as its own block in <span class="mqx-mono">accessories</span>.
@@ -232,19 +232,19 @@ export function EditorView({ config, store, touch, onBack, onOpen }: Props) {
                 makes renaming it safe. Its HomeKit identity is preserved, so its room, scenes and automations are
                 kept. Nothing is written until you save.
               </div>
-              {eligibility.movable ? (
-                <ConfirmButton
-                  label="Move to platform mode"
-                  confirmLabel="Confirm move?"
-                  variant="btn-outline-primary"
-                  confirmVariant="btn-primary"
-                  className="btn-sm"
-                  onConfirm={move}
-                />
-              ) : (
-                <div class="mqx-desc">This {terms.singular} cannot be moved: {eligibility.reason}.</div>
-              )}
+              <ConfirmButton
+                label="Move to platform mode"
+                confirmLabel="Confirm move?"
+                variant="btn-outline-primary"
+                confirmVariant="btn-primary"
+                className="btn-sm"
+                onConfirm={move}
+              />
             </>
+          ) : (
+            <div class="mqx-desc">
+              This {terms.singular} cannot be moved to the platform block: {eligibility.reason}.
+            </div>
           )}
         </Section>
       )}

@@ -191,6 +191,14 @@ export function configShape(store: DeviceStore): ConfigShape {
   return store.legacy.length > 0 ? 'mixed' : 'platform';
 }
 
+/**
+ * Whether the platform block runs in a child bridge. That bridge is never the
+ * one that serves an accessory block: Homebridge refuses to share it.
+ */
+export function platformInChildBridge(store: DeviceStore): boolean {
+  return Boolean(store.platform?._bridge);
+}
+
 export type MoveEligibility = { movable: true } | { movable: false; reason: string };
 
 /**
@@ -209,6 +217,14 @@ export function moveEligibility(store: DeviceStore, config: ThingConfig): MoveEl
     return {
       movable: false,
       reason: 'it runs in its own child bridge, which platform mode cannot keep for a single device',
+    };
+  }
+  // The id of an accessory only means something on the bridge it is paired
+  // through. On another one, HomeKit sees a new accessory.
+  if (platformInChildBridge(store)) {
+    return {
+      movable: false,
+      reason: 'the platform runs in a child bridge, where HomeKit would see it as a new accessory',
     };
   }
   if (stringValue(config.uuid_base) === undefined && String(config.name ?? '') === '') {
@@ -379,8 +395,9 @@ export function applyBrokerToAllDevices(store: DeviceStore, source: ThingConfig)
 }
 
 /**
- * Devices configured in both containers. Homebridge publishes the legacy
- * accessory and silently skips the platform copy, so both cards get told.
+ * Devices configured in both containers. On the same bridge, Homebridge
+ * publishes the legacy accessory and silently skips the platform copy; on
+ * different bridges, HomeKit gets both. Either way both cards get told.
  */
 export function duplicateIdentityFindings(store: DeviceStore): Map<ThingConfig, string> {
   const findings = new Map<ThingConfig, string>();
@@ -393,7 +410,10 @@ export function duplicateIdentityFindings(store: DeviceStore): Map<ThingConfig, 
   }
   for (const device of store.platform.devices ?? []) {
     const clash = legacyByUuid.get(identityUuid(device, 'platform'));
-    if (clash) {
+    if (clash && (clash._bridge !== undefined || platformInChildBridge(store))) {
+      findings.set(device, 'Also configured as an accessory block on another bridge, so it is in HomeKit twice.');
+      findings.set(clash, 'Also configured as a platform device on another bridge, so it is in HomeKit twice.');
+    } else if (clash) {
       findings.set(device, 'Also configured as an accessory block, which is the copy Homebridge publishes.');
       findings.set(clash, 'Also configured as a platform device, which Homebridge skips in favour of this one.');
     }

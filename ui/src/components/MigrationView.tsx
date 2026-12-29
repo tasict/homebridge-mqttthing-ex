@@ -14,6 +14,7 @@ import {
   hoistBrokerToPlatform,
   migrateSelected,
   moveEligibility,
+  platformInChildBridge,
   type DeviceStore,
   type MigrateAllResult,
 } from '../lib/store-ops.js';
@@ -105,11 +106,20 @@ export function MigrationView({ store, onBack, onMigrated }: Props) {
           {terms.backLabel}
         </button>
         <h5 class="m-0 mt-1">Move to platform mode</h5>
-        <div class="mqx-desc mt-1">
-          Pick the accessories to move. Each keeps its HomeKit identity, so rooms, scenes and automations are
-          preserved. Nothing is written until you save.
-        </div>
+        {!platformInChildBridge(store) && (
+          <div class="mqx-desc mt-1">
+            Pick the accessories to move. Each keeps its HomeKit identity, so rooms, scenes and automations are
+            preserved. Nothing is written until you save.
+          </div>
+        )}
       </div>
+
+      {platformInChildBridge(store) && (
+        <div class="alert alert-secondary py-2">
+          Your platform block runs in a child bridge, which is paired separately in HomeKit. Accessories moved there
+          would be new to HomeKit and lose their rooms, scenes and automations, so they are left in accessory mode.
+        </div>
+      )}
 
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <button type="button" class="btn btn-outline-secondary btn-sm" onClick={() => setSelected(new Set(movable))}>

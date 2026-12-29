@@ -25,6 +25,7 @@ import type {
 import type { MqttThingPlatformConfig, ThingConfig } from './config.js';
 import { applyAccessoryInformation, buildThingServices, publishStartPub } from './core/thing-builder.js';
 import { brokerEnv } from './env.js';
+import { isChildBridgeProcess } from './legacy-name.js';
 import { makePrefixedLog, type Log } from './log.js';
 import { initDeviceContext } from './mqtt/client.js';
 import { openConnection, type MqttConnection } from './mqtt/connection.js';
@@ -264,7 +265,7 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
         // blocks; here it would look configured but do nothing.
         this.log.warn(
           `devices[${index}] ("${config.name}") has a "_bridge" setting, which has no effect on a single ` +
-            'platform device. Move the whole platform into a child bridge instead.',
+            'platform device. Only the whole platform can run in a child bridge.',
         );
       }
       const seed = identitySeed(config, 'platform');
@@ -293,8 +294,9 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
   }
 
   /**
-   * Warns when a device is also defined as a legacy accessory: Homebridge
-   * publishes the accessory and silently skips the platform's copy.
+   * Warns when a device is also defined as a legacy accessory. On the same
+   * bridge, Homebridge publishes the accessory and silently skips the
+   * platform's copy; on different bridges, HomeKit gets both.
    */
   private warnLegacyCollisions(devices: ParsedDevice[]): void {
     if (devices.length === 0) {
@@ -324,7 +326,10 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
       if (clash) {
         this.log.warn(
           `Device "${clash.config.name}" is also configured as an accessory in accessories[]. ` +
-            'Homebridge keeps the accessory and skips the platform device - remove one of the two definitions.',
+            (isChildBridgeProcess() || entry._bridge
+              ? 'They run on different bridges, so it is in HomeKit twice'
+              : 'Homebridge keeps the accessory and skips the platform device') +
+            ' - remove one of the two definitions.',
         );
       }
     }

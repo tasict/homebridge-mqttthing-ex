@@ -522,8 +522,10 @@ second one is skipped with a message in the log.
 ### Defining a device twice
 
 If the same device is configured both in `accessories` and in `devices`,
-Homebridge publishes the accessory and silently skips the platform copy. The
-plugin reports this in the log. Remove one of the two definitions.
+Homebridge publishes the accessory and silently skips the platform copy. If the
+two run on different bridges, because one of them has a `_bridge`, HomeKit shows
+the device twice instead. The plugin reports both in the log. Remove one of the
+two definitions.
 
 ### Child bridges
 
@@ -533,6 +535,12 @@ a platform runs in at most one child bridge. An accessory that has its own
 child bridge is paired separately in HomeKit, removing one means pairing it
 again. The plugin's settings UI refuses to move such accessories, and the log
 warns if a `_bridge` is found on a platform device.
+
+The same applies in the other direction. If the platform block has a `_bridge`,
+an accessory moved into `devices` leaves the main bridge, and is a new accessory
+to HomeKit even though its `id` is right. The settings UI refuses that too.
+Adding `_bridge` to a platform block that already has devices, or removing it,
+likewise makes all of them new to HomeKit.
 
 Accessories sharing one child bridge (the same `_bridge.username`) should all
 have the same `accessory` value, `mqttthing` or `mqttthing-ex`. Homebridge
