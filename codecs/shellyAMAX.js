@@ -5,8 +5,9 @@ based on ikeaBlindZ2M codec by J.D. Smith
 License: Apache 2.0
 This is a built-in codec: reference it as "shellyAMAX" (no path or .js suffix)
 and add the following config. The topics are built by the codec from the AMAX
-object. Set AMAX.ArmingDelay (seconds) as well - without it, a disarm is never
-reported through getTargetState:
+object. Arming and disarming work with Shelly Gen 1 devices only ("ShellyGen": 1).
+Set AMAX.ArmingDelay (seconds) as well - without it, a disarm that follows an
+arm/disarm request is never reported through getTargetState:
        {
             "name": "AMAX",
             "accessory": "mqttthing",
@@ -71,12 +72,14 @@ reported through getTargetState:
 
 **/
 
+const GEN1_ONLY = 'shellyAMAX can only arm and disarm through Shelly Gen 1 devices - set "ShellyGen": 1 if yours is one';
+
 function init( params ) {
     let { log, config, publish, notify } = params;   
     let target_state="?", target_time=Date.now(), current_state="?",
-        alt_trigger_state=null, AltTopic = null, msg = null,
-           relay_Arm_Topic = "/rcp",
-        relay_Disarm_Topic = relay_Arm_Topic
+        alt_trigger_state=null, msg = null,
+           relay_Arm_Topic = config.AMAX.setState.Armed.name + "/rpc",
+        relay_Disarm_Topic = relay_Arm_Topic,
         ArmTopic = "/status/input:" + config.AMAX.getState.Armed.id,
         TrigTopic = "/status/input:" + config.AMAX.getState.Triggered.id,
            AltTopic="/status/input:" + config.AMAX.getState.AltTriggered.id;
@@ -90,7 +93,10 @@ function init( params ) {
         ArmTopic = "/input/" + config.AMAX.getState.Armed.id;
         TrigTopic = "/input/" + config.AMAX.getState.Triggered.id;
            AltTopic = "/input/" + config.AMAX.getState.AltTriggered.id;
-    }	
+    }
+    else {
+        log.error(GEN1_ONLY);
+    }
     
     
      config.topics = {
@@ -125,8 +131,8 @@ function init( params ) {
                 notify(config.targetState,1);        	
             }
             else {
-            // wait until AMAX get ready and wait more 5s
-                if (d - target_time > (config.AMAX.ArmingDelay + 5)*1000) {
+            // wait until AMAX get ready and wait more 5s, unless nothing was requested yet
+                if (target_state == "?" || d - target_time > (config.AMAX.ArmingDelay + 5)*1000) {
                     target_state = "D";
                       notify(config.targetState,3);
                   }
@@ -172,37 +178,32 @@ function init( params ) {
         if (config.logMqtt) {
             log(`encoding : [${info.property}] with message [${message}]`);
             }
-        let d = Date.now(), relay=null, relay_id=null;
+        let d = Date.now(), relay=null;
         
         if (info.property == "targetState") {
+            if (config.ShellyGen != 1) { throw new Error(GEN1_ONLY); }
             if (message == target_state ) { return undefined;} // Nothing to do
             if (message == "AA" || message == "D") {
                 // si nécessaire on publie le changement d'état
                 if (message == "AA") {
                     relay = relay_Arm_Topic;
-                    relay_id = config.AMAX.setState.Armed.id;
                     notify(config.target_state,1);
                     notify(config.current_state,1);
                 }
                 else {
                     relay = relay_Disarm_Topic;
-                    relay_id = config.AMAX.setState.Disarmed.id;
                     notify(config.target_state,3);
                     notify(config.current_state,3);
                 }
                 // save the request and keep time
+                const previous_state = target_state, previous_time = target_time;
                 target_state = message; target_time = d;
-                // Send a pulse
-                if (config.ShellyGen == 1) {
-                    publish(relay, config.AMAX.setState.Armed.ACTIVE);
-    //				publish(Switch, config.AMAX.setState.Disarmed.ACTIVE);
-                }
-                else {
-                    publish(Switch, JSON.stringify({'id': 123, src: 'user_1',
-                        method: 'Switch.Set', params: {'id': relay_id, 'on': config.AMAX.setState.Armed.ACTIVE}}));
-  //      			setTimeout(publish(Switch, JSON.stringify({id: 123, src: 'user_1',
-  //      				method: 'Switch.Set', params: {id: relay_ID, on: config.AMAX.setState.Disarmed.ACTIVE}})),100);
-                }
+                // Send a pulse; if it cannot be delivered, nothing was requested
+                publish(relay, config.AMAX.setState.Armed.ACTIVE, () => {
+                    if (target_state == message && target_time == d) {
+                        target_state = previous_state; target_time = previous_time;
+                    }
+                });
             }
         }
         return undefined;

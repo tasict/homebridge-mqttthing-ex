@@ -25,16 +25,20 @@ const configs: Record<string, Partial<ThingConfig>> = {
   },
 };
 
-function load(name: string) {
-  const test = makeCtx(configs[name]);
+function load(name: string, extra: Partial<ThingConfig> = {}) {
+  const test = makeCtx({ ...configs[name], ...extra });
   const sent: Array<[string, unknown]> = [];
+  const drops: Array<(() => void) | undefined> = [];
   test.ctx.codec = loadCodec(name, '/nowhere', {
     log: test.ctx.log,
     config: test.ctx.config,
-    publish: (topic, message) => sent.push([topic, message]),
+    publish: (topic, message, onDropped) => {
+      sent.push([topic, message]);
+      drops.push(onDropped);
+    },
     notify: () => {},
   });
-  return { ...test, sent };
+  return { ...test, sent, drops };
 }
 
 describe('bundled codecs', () => {
@@ -79,5 +83,42 @@ describe('bundled codecs', () => {
     subscribe(ctx, topics.getTargetState, 'targetState', (_topic, message) => received.push(message));
     dispatch(topics.getTargetState, '1');
     expect(received).toEqual(['AA']);
+  });
+
+  it('shellyAMAX sends a request again if the first one was dropped', () => {
+    const { ctx, sent, drops } = load('shellyAMAX');
+    const arm = () => publish(ctx, 'set', 'targetState', 'AA');
+    arm();
+    arm(); // already requested
+    expect(sent).toHaveLength(1);
+    drops[0]!();
+    arm();
+    expect(sent).toHaveLength(2);
+  });
+
+  it('shellyAMAX reports a disarmed system after a restart, but not while it is arming', () => {
+    const { ctx, dispatch } = load('shellyAMAX', { AMAX: { ...(configs.shellyAMAX.AMAX as object), ArmingDelay: 30 } });
+    const { getTargetState, setTargetState } = ctx.config.topics as Record<string, string>;
+    const received: unknown[] = [];
+    subscribe(ctx, getTargetState, 'targetState', (_topic, message) => received.push(message));
+    dispatch(getTargetState, '0');
+    expect(received).toEqual(['D']);
+    publish(ctx, setTargetState, 'targetState', 'AA');
+    dispatch(getTargetState, '0');
+    expect(received).toEqual(['D', 'AA']);
+  });
+
+  it.each([2, undefined])('shellyAMAX refuses to arm with ShellyGen %s', (ShellyGen) => {
+    const { ctx, sent, messages } = load('shellyAMAX', { ShellyGen });
+    const isError = (message: string) => message.startsWith('ERROR') && message.includes('Shelly Gen 1 devices');
+    expect(messages.filter(isError)).toHaveLength(1);
+    const { setTargetState } = ctx.config.topics as Record<string, string>;
+    const onDropped = vi.fn();
+    for (const attempt of [1, 2]) {
+      publish(ctx, setTargetState, 'targetState', 'AA', { issuedAt: Date.now(), onDropped });
+      expect(messages.filter(isError)).toHaveLength(1 + attempt);
+      expect(onDropped).toHaveBeenCalledTimes(attempt);
+    }
+    expect(sent).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ThingConfig } from '../src/config.js';
 import type { AccessoryTypeModel } from '../src/model/model-types.js';
 import { ACCESSORY_TYPES } from '../src/model/types.js';
+import type { MqttContext } from '../src/mqtt/context.js';
 import { COMMAND_EXPIRY_MS } from '../src/mqtt/outbox.js';
 import { makeAccessory, makeMockApi } from './hap-helpers.js';
 import { FakeClient } from './helpers.js';
@@ -37,10 +38,11 @@ const write = (charac: CharacteristicType, value: unknown) => internals(charac).
 
 function makeThing(config: Partial<ThingConfig>) {
   const { accessory, messages } = makeAccessory(config, makeMockApi(os.tmpdir()));
+  const { ctx } = accessory as unknown as { ctx: MqttContext };
   const services = accessory.getServices() as unknown as ServiceType[];
   const get = (type: unknown, service = services[0]) => service.getCharacteristic(type as never) as CharacteristicType;
   client.connect();
-  return { services, get, messages };
+  return { services, get, messages, ctx };
 }
 
 /** Every value HomeKit is told about by itself, in order. */
@@ -208,6 +210,20 @@ describe('a command that was never sent', () => {
       ),
     );
 
+  const shellyAlarm = (ShellyGen: number) => {
+    const input = (id: number, active: unknown) => ({ name: 'shelly', id, ACTIVE: active });
+    return {
+      type: 'securitySystem',
+      codec: 'shellyAMAX',
+      ShellyGen,
+      AMAX: {
+        ArmingDelay: 0,
+        setState: { Armed: input(0, 'on'), Disarmed: input(1, 'on') },
+        getState: { Armed: input(0, true), Triggered: input(1, false), AltTriggered: input(2, true) },
+      },
+      restrictTargetState: [1, 3],
+    };
+  };
   const light = (topics: Record<string, string>, extra = {}) => ({ type: 'lightbulb', topics, ...extra });
   // its water level has a set topic, but cannot be set in HomeKit
   const isSettable = ({ id, topics }: AccessoryTypeModel) => id !== 'leakSensor' && topics.some(({ key }) => key.startsWith('set'));
@@ -255,6 +271,7 @@ describe('a command that was never sent', () => {
     ),
     'light with a publish queue': light({ setOn: 'on', setBrightness: 'bri' }, { publishMinIntervalms: 100 }),
     'light with optimizePublishing': light({ setOn: 'on', setBrightness: 'bri' }, { optimizePublishing: true }),
+    'Shelly alarm': shellyAlarm(1),
     'light with confirmation': light(
       { setOn: 'on', getOn: 'getOn' },
       { confirmationPeriodms: 2000, confirmationIndicateOffline: false },
@@ -404,6 +421,31 @@ describe('a command that was never sent', () => {
     expect(client.published).toEqual(['on=true', 'on=false']);
     expect(await read(get(Characteristic.Brightness))).toBe(0);
     expect(await read(get(Characteristic.On))).toBe(false);
+  });
+
+  it('a Shelly alarm that cannot be armed does not seem to be', async () => {
+    const { get, messages } = makeThing(shellyAlarm(2));
+    const { AWAY_ARM, DISARM } = Characteristic.SecuritySystemTargetState;
+    client.receive('shelly/status/input:0', '{"id":0,"state":false}');
+    client.receive('shelly/status/input:1', '{"id":1,"state":true}');
+    const target = get(Characteristic.SecuritySystemTargetState);
+    const told = watch(target);
+    await write(target, AWAY_ARM);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(told).toEqual([AWAY_ARM, DISARM]);
+    expect(await read(get(Characteristic.SecuritySystemCurrentState))).toBe(DISARM);
+    expect(client.published).toEqual([]);
+    expect(messages.at(-1)).toContain('set "ShellyGen": 1');
+  });
+
+  it('a Shelly alarm keeps nothing of the requests it has sent', async () => {
+    const { get, ctx } = makeThing(shellyAlarm(1));
+    const { AWAY_ARM, DISARM } = Characteristic.SecuritySystemTargetState;
+    for (const value of [AWAY_ARM, DISARM, AWAY_ARM]) {
+      await write(get(Characteristic.SecuritySystemTargetState), value);
+    }
+    expect(client.published).toHaveLength(3);
+    expect(ctx.encoded).toBeUndefined();
   });
 
   it('one that cannot be encoded is set back while connected', async () => {

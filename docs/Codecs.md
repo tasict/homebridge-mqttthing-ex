@@ -457,7 +457,7 @@ For example, the following accessory configuration:
 
 ### Shelly AMAX Codec (shellyAMAX)
 
-The shellyAMAX Codec, created by Ferme de Pommerieux, allows the use of a Bosch AMAX alarm system with Shelly switches. The codec builds the accessory's `topics` itself from the `AMAX` object (the Shelly device `name` and input/relay `id` for each state), replacing any configured topics. `"ShellyGen": 1` selects the Shelly Gen 1 topic layout. `AMAX.ArmingDelay` should be set to the alarm's arming delay in seconds: the armed input turning off is only reported as disarmed once this delay plus 5 seconds has passed since the last arm/disarm request, and never if `ArmingDelay` is missing.
+The shellyAMAX Codec, created by Ferme de Pommerieux, allows the use of a Bosch AMAX alarm system with Shelly switches. The codec builds the accessory's `topics` itself from the `AMAX` object (the Shelly device `name` and input/relay `id` for each state), replacing any configured topics. `"ShellyGen": 1` selects the Shelly Gen 1 topic layout, and is required for arming and disarming: with later generations the codec only reads the state, and logs an error. `AMAX.ArmingDelay` should be set to the alarm's arming delay in seconds: the armed input turning off is only reported as disarmed once this delay plus 5 seconds has passed since the last arm/disarm request, and never after such a request if `ArmingDelay` is missing.
 
 Example configuration:
 
