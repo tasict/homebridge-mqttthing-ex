@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { MqttThingPlatform } from '../src/platform.js';
 import { closePlatforms, makePlatform, makePlatformApi } from './hap-helpers.js';
-import { makeTestLog } from './helpers.js';
+import { makeTestLog, repoRoot } from './helpers.js';
 
 const { Categories, Characteristic, Service } = hapNodeJs;
 
@@ -229,11 +229,10 @@ describe('MqttThingPlatform services', () => {
     expect(h.registered[0].category).toBe(Categories.OTHER);
   });
 
-  it('keeps the accessory registered when its type is unknown', () => {
+  it('does not add an accessory without services when the type is unknown', () => {
     const h = harness();
     const { messages } = makePlatform({ mqttOptions: quiet, devices: [{ name: 'Odd', type: 'notAType' }] }, h);
-    expect(h.registered).toHaveLength(1);
-    expect(h.registered[0].services).toHaveLength(1); // information only
+    expect(h.registered).toHaveLength(0);
     expect(messages.join('\n')).toContain('Unrecognized type');
   });
 });
@@ -294,6 +293,86 @@ describe('MqttThingPlatform cache handling', () => {
     const cached = h.makeCachedAccessory('Sw1', uuidOf('Sw1'));
     makePlatform({ mqttOptions: quiet, devices: [] }, h, [cached]);
     expect(h.unregistered).toEqual([cached]);
+  });
+});
+
+describe('MqttThingPlatform with a mistake in the settings', () => {
+  const single = { name: 'Lamp', type: 'lightbulb', topics: { setOn: 'l/set', getOn: 'l/get' } };
+  const part = (name: string, type: string) => ({ name, type, topics: { setOn: name + '/set' } });
+  const combo = { name: 'Combo', type: 'custom', services: [part('One', 'switch'), part('Two', 'outlet')] };
+  const ids = (accessory: { services: Array<{ UUID: string; subtype?: string }> }) =>
+    accessory.services.map((service) => `${service.UUID}:${service.subtype}`).sort();
+
+  /** Starts with good settings, then restarts from that cache with bad ones. */
+  function restart(good: object, bad: unknown) {
+    const first = harness();
+    makePlatform({ mqttOptions: quiet, devices: [good] }, first);
+    const accessory = first.registered[0];
+    const before = { ids: ids(accessory), services: [...accessory.services], name: accessory.displayName };
+    const second = harness();
+    const { messages } = makePlatform({ mqttOptions: quiet, devices: bad as never }, second, [accessory]);
+    return { accessory, before, second, text: messages.join('\n') };
+  }
+
+  it.each([
+    ['an unknown type', single, [{ ...single, type: 'lightblub' }]],
+    ['a codec that cannot be loaded', single, [{ ...single, codec: path.join(repoRoot, 'README.md') }]],
+    ['topics of the wrong kind', single, [{ ...single, topics: { getOn: 5 } }]],
+    ['no services in a custom device', combo, [{ ...combo, services: [] }]],
+    ['a misspelled "services"', combo, [{ name: 'Combo', type: 'custom', service: combo.services }]],
+    ['two sub-services that cannot be told apart', combo, [{ ...combo, services: [combo.services[0], combo.services[0]] }]],
+    ['a missing type', single, [{ name: 'Lamp', topics: single.topics }]],
+    ['a missing name', { ...single, id: 'lamp' }, [{ id: 'lamp', type: 'lightbulb' }]],
+    ['a missing name and nothing else to go by', single, [{ type: 'lightbulb' }]],
+    ['an entry that is not an object', single, ['Lamp']],
+    ['devices that are not a list', single, { 0: single }],
+    ['a misspelled "devices"', single, undefined],
+  ])('leaves the accessory as it was after %s', (_what, good, bad) => {
+    const { accessory, before, second, text } = restart(good, bad);
+    expect(accessory.services).toEqual(before.services); // the very same services
+    expect(accessory.displayName).toBe(before.name);
+    expect(second.unregistered).toHaveLength(0);
+    expect(second.registered).toHaveLength(0);
+    expect(text).toMatch(/ERROR: |WARN: "devices" is missing/);
+
+    // corrected again: rebuilt from the settings, and the same to HomeKit
+    const third = harness();
+    makePlatform({ mqttOptions: quiet, devices: [good] }, third, [accessory]);
+    expect(third.updated).toEqual([accessory]);
+    expect(ids(accessory)).toEqual(before.ids);
+    expect(accessory.services[1]).not.toBe(before.services[1]);
+  });
+
+  it('rebuilds the rest of a custom device when one of its services cannot be', () => {
+    const { accessory, before, second } = restart(combo, [
+      { ...combo, services: [combo.services[0], { ...combo.services[1], type: 'outlte' }] },
+    ]);
+    expect(second.updated).toEqual([accessory]);
+    expect(ids(accessory)).toEqual(before.ids);
+    expect(accessory.getServiceById(Service.Switch, 'One')).not.toBe(before.services[1]); // new
+    expect(accessory.getServiceById(Service.Outlet, 'Two')).toBe(before.services[2]); // kept
+  });
+
+  it('still removes a service that is no longer configured', () => {
+    const { accessory } = restart(combo, [{ ...combo, services: [combo.services[0]] }]);
+    expect(accessory.getServiceById(Service.Outlet, 'Two')).toBeUndefined();
+    expect(accessory.services).toHaveLength(2);
+  });
+
+  it('still removes other accessories when the ignored entry is known', () => {
+    const h = harness();
+    const gone = h.makeCachedAccessory('Gone', uuidOf('Gone'));
+    const typeless = h.makeCachedAccessory('Lamp', uuidOf('Lamp'));
+    makePlatform({ mqttOptions: quiet, devices: [{ name: 'Lamp' }] }, h, [gone, typeless]);
+    expect(h.unregistered).toEqual([gone]);
+  });
+
+  it('says which accessories it did not remove', () => {
+    const h = harness();
+    const gone = h.makeCachedAccessory('Gone', uuidOf('Gone'));
+    const { messages } = makePlatform({ mqttOptions: quiet, devices: [{ type: 'switch' }] }, h, [gone]);
+    expect(h.unregistered).toHaveLength(0);
+    expect(messages.join('\n')).toMatch(/no accessory is removed from HomeKit for now .*No longer configured: Gone/);
   });
 });
 

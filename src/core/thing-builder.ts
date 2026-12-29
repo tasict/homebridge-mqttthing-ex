@@ -29,6 +29,12 @@ export interface ThingBuildParams {
   throttledCallTimers: Record<string, NodeJS.Timeout | null>;
 }
 
+export interface BuiltThing {
+  services: Service[];
+  /** False when some of a "custom" device's services could not be created. */
+  complete: boolean;
+}
+
 /**
  * Builds the services for one device, expanding the "custom" multi-service
  * form (upstream createServices(), index.js:3555-3595). The accessory
@@ -37,24 +43,31 @@ export interface ThingBuildParams {
  * Returns null when a single (non-custom) config produced nothing - an
  * unrecognized type, which the caller logs and skips like upstream.
  */
-export function buildThingServices(params: ThingBuildParams): Service[] | null {
+export function buildThingServices(params: ThingBuildParams): BuiltThing | null {
   const { config } = params;
 
   if (config.type === 'custom' && config.services) {
     // multi-service/custom configuration...
-    let services: Service[] = [];
+    const services: Service[] = [];
+    let complete = true;
     for (const svcCfg of config.services) {
       const merged: ThingConfig = { ...config, ...svcCfg };
       if (!Object.prototype.hasOwnProperty.call(merged, 'subtype')) {
         merged.subtype = merged.name;
       }
-      services = [...services, ...(buildOneConfig(params, merged) ?? [])];
+      const built = buildOneConfig(params, merged);
+      if (built) {
+        services.push(...built);
+      } else {
+        complete = false;
+      }
     }
-    return services;
+    return { services, complete };
   }
 
   // single accessory
-  return buildOneConfig(params, config);
+  const services = buildOneConfig(params, config);
+  return services && { services, complete: true };
 }
 
 /** Equivalent of upstream configToServices() for one (sub-)service config. */

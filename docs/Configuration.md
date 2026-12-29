@@ -491,6 +491,10 @@ Consequences:
   one's assignments.
 * A hand-written `id` such as `"living-room"` is perfectly valid; it simply
   acts as the seed instead of the name.
+* A mistake in a device's settings does not cost its accessory. If its services
+  cannot be created, or its entry is ignored for a missing `name` or `type`, the
+  accessory stays in HomeKit as it was, with its room and automations, and does
+  not work until the entry is corrected. The log says what is wrong.
 
 Two devices resolving to the same accessory are a configuration error: the
 second one is skipped with a message in the log.

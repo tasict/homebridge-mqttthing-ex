@@ -19,6 +19,7 @@ import type {
   Logging,
   PlatformAccessory,
   PlatformConfig,
+  Service,
 } from 'homebridge';
 
 import type { MqttThingPlatformConfig, ThingConfig } from './config.js';
@@ -60,6 +61,37 @@ interface ParsedDevice {
   effective: EffectiveBroker;
   /** Platform log prefixed with the device name. */
   log: Log;
+}
+
+interface ParsedDevices {
+  devices: ParsedDevice[];
+  /** Accessories of entries that are ignored for a mistake in them. */
+  ignoredUuids: Set<string>;
+  /** False when it is not known which accessories the ignored entries are. */
+  allIdentified: boolean;
+}
+
+/** What HomeKit and Homebridge tell the services of one accessory apart by. */
+function serviceKey(service: Service): string {
+  return `${service.UUID}:${service.subtype ?? ''}`;
+}
+
+/**
+ * Throws if addService() would refuse one of these services, added in this
+ * order. That has to be known before the services they replace are removed.
+ */
+function assertAddable(services: Service[]): void {
+  services.forEach((service, index) => {
+    const clash = services
+      .slice(0, index)
+      .find((other) => other.UUID === service.UUID && (!service.subtype || other.subtype === service.subtype));
+    if (clash) {
+      throw new Error(
+        `two services of the same type cannot be told apart ("${clash.displayName}" and ` +
+          `"${service.displayName}") - give each its own "name" or "subtype"`,
+      );
+    }
+  });
 }
 
 /**
@@ -106,14 +138,22 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
   }
 
   private launch(): void {
-    const devices = this.parseDevices();
+    const { devices, ignoredUuids, allIdentified } = this.parseDevices();
     this.warnLegacyCollisions(devices);
 
-    // Anything cached but no longer configured. Devices that fail to build
-    // stay registered on purpose: a temporary config mistake should not cost
-    // their room, scene and automation assignments in HomeKit.
-    const configured = new Set(devices.map((device) => device.uuid));
-    const orphans = [...this.cachedAccessories.values()].filter((accessory) => !configured.has(accessory.UUID));
+    // Anything cached but no longer configured. Devices that are ignored or
+    // fail to build stay registered on purpose: a temporary config mistake
+    // should not cost their room, scene and automation assignments in HomeKit.
+    const configured = new Set([...devices.map((device) => device.uuid), ...ignoredUuids]);
+    let orphans = [...this.cachedAccessories.values()].filter((accessory) => !configured.has(accessory.UUID));
+    if (orphans.length > 0 && !allIdentified) {
+      this.log.warn(
+        '"devices" is missing or has a mistake in it, so no accessory is removed from HomeKit for now ' +
+          '(to remove them all, set it to an empty list). No longer configured: ' +
+          orphans.map((accessory) => accessory.displayName).join(', '),
+      );
+      orphans = [];
+    }
 
     this.openConnections(devices);
 
@@ -140,6 +180,9 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
       } catch (ex) {
         device.log.error('Exception while creating services: ' + ex);
         device.log((ex as Error).stack ?? '');
+        if (this.cachedAccessories.has(device.uuid)) {
+          device.log.warn('The accessory stays in HomeKit as it was, but does not work until this is corrected.');
+        }
       }
     }
 
@@ -166,14 +209,17 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
   }
 
   /** Validates devices[] and resolves each device's identity and broker. */
-  private parseDevices(): ParsedDevice[] {
+  private parseDevices(): ParsedDevices {
+    const result: ParsedDevices = { devices: [], ignoredUuids: new Set(), allIdentified: true };
     const devices = this.config.devices;
     if (devices === undefined) {
-      return [];
+      result.allIdentified = false; // the name of the setting may be misspelled
+      return result;
     }
     if (!Array.isArray(devices)) {
       this.log.error('"devices" must be an array - no devices configured.');
-      return [];
+      result.allIdentified = false;
+      return result;
     }
 
     const defaults: BrokerSettings = {
@@ -183,20 +229,32 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
       mqttOptions: this.config.mqttOptions,
     };
 
-    const parsed: ParsedDevice[] = [];
+    // an ignored entry is still configured: its accessory must not be removed
+    const ignore = (entry: ThingConfig | null) => {
+      const seed = entry ? identitySeed(entry, 'platform') : '';
+      if (seed === '') {
+        result.allIdentified = false;
+      } else {
+        result.ignoredUuids.add(this.accessoryUuid(seed));
+      }
+    };
+
     const seenUuids = new Map<string, string>();
 
     devices.forEach((entry, index) => {
       if (!entry || typeof entry !== 'object') {
         this.log.error(`devices[${index}] ignored - not a configuration object.`);
+        ignore(null);
         return;
       }
       if (typeof entry.name !== 'string' || entry.name === '') {
         this.log.error(`devices[${index}] ignored - missing "name".`);
+        ignore(entry as ThingConfig);
         return;
       }
       if (typeof entry.type !== 'string' || entry.type === '') {
         this.log.error(`devices[${index}] ("${entry.name}") ignored - missing "type".`);
+        ignore(entry as ThingConfig);
         return;
       }
 
@@ -222,7 +280,7 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
       }
       seenUuids.set(uuid, config.name);
 
-      parsed.push({
+      result.devices.push({
         config,
         seed,
         uuid,
@@ -231,7 +289,7 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
       });
     });
 
-    return parsed;
+    return result;
   }
 
   /**
@@ -308,48 +366,17 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
     }
   }
 
+  /**
+   * Creates or updates one device's accessory. Whatever a mistake in the
+   * settings can make fail comes first, and throws before the accessory is
+   * touched: HomeKit forgets the automations of a service that is gone.
+   */
   private buildDevice(
     device: ParsedDevice,
     connection: MqttConnection,
   ): { accessory: PlatformAccessory; isNew: boolean } {
     const { config, seed, uuid, log } = device;
     const hap = this.api.hap;
-    const category = this.categoryFor(config.type);
-
-    const cached = this.cachedAccessories.get(uuid);
-    const accessory = cached ?? new this.api.platformAccessory(config.name, uuid, category);
-    const isNew = cached === undefined;
-
-    if (cached) {
-      if (cached.displayName !== config.name) {
-        log(`Renamed from "${cached.displayName}" - its HomeKit identity is unchanged`);
-        cached.updateDisplayName(config.name);
-      }
-      if (category !== undefined && cached.category !== category) {
-        log('Accessory category changed - it may have to be removed and re-added in the Home app to show correctly');
-        cached.category = category;
-      }
-      // Services are rebuilt from the current config. Iterate a copy:
-      // removeService mutates the array being walked.
-      for (const service of [...cached.services]) {
-        if (service.UUID !== hap.Service.AccessoryInformation.UUID) {
-          cached.removeService(service);
-        }
-      }
-    }
-
-    const context: MqttThingAccessoryContext = {
-      seed,
-      id: config.id,
-      name: config.name,
-      pluginVersion: getPluginVersion(),
-    };
-    accessory.context.mqttthing = context;
-
-    const information = accessory.getService(hap.Service.AccessoryInformation);
-    if (information) {
-      applyAccessoryInformation(information, hap, config);
-    }
 
     // One context per device, sharing the group's client and topic dispatch by
     // reference: a topic several devices listen to is subscribed once and
@@ -368,7 +395,7 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
 
     const controllers: Controller[] = [];
     const throttledCallTimers: Record<string, NodeJS.Timeout | null> = {};
-    const services = buildThingServices({
+    const built = buildThingServices({
       ctx,
       config,
       log,
@@ -376,11 +403,51 @@ export class MqttThingPlatform implements DynamicPlatformPlugin {
       controllers,
       throttledCallTimers,
     });
+    if (!built || built.services.length === 0) {
+      throw new Error('these settings give no services');
+    }
 
-    if (services) {
-      for (const service of services) {
-        accessory.addService(service);
+    // Services are rebuilt from the current config. If some of them could not
+    // be, those already in HomeKit that are not replaced are left in place.
+    const cached = this.cachedAccessories.get(uuid);
+    const old = (cached?.services ?? []).filter((service) => service.UUID !== hap.Service.AccessoryInformation.UUID);
+    const newKeys = new Set(built.services.map(serviceKey));
+    const isReplaced = (service: Service) => built.complete || newKeys.has(serviceKey(service));
+    assertAddable([...old.filter((service) => !isReplaced(service)), ...built.services]);
+
+    const category = this.categoryFor(config.type);
+    const accessory = cached ?? new this.api.platformAccessory(config.name, uuid, category);
+    const isNew = cached === undefined;
+
+    if (cached) {
+      if (cached.displayName !== config.name) {
+        log(`Renamed from "${cached.displayName}" - its HomeKit identity is unchanged`);
+        cached.updateDisplayName(config.name);
       }
+      if (category !== undefined && cached.category !== category) {
+        log('Accessory category changed - it may have to be removed and re-added in the Home app to show correctly');
+        cached.category = category;
+      }
+      for (const service of old.filter(isReplaced)) {
+        cached.removeService(service);
+      }
+    }
+
+    const context: MqttThingAccessoryContext = {
+      seed,
+      id: config.id,
+      name: config.name,
+      pluginVersion: getPluginVersion(),
+    };
+    accessory.context.mqttthing = context;
+
+    const information = accessory.getService(hap.Service.AccessoryInformation);
+    if (information) {
+      applyAccessoryInformation(information, hap, config);
+    }
+
+    for (const service of built.services) {
+      accessory.addService(service);
     }
 
     for (const controller of controllers) {

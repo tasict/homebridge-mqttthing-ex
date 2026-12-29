@@ -63,7 +63,7 @@ export class MqttThingAccessory implements AccessoryPlugin {
       return [];
     }
 
-    const services = buildThingServices({
+    const built = buildThingServices({
       ctx: this.ctx,
       config,
       log: this.log,
@@ -72,9 +72,10 @@ export class MqttThingAccessory implements AccessoryPlugin {
       throttledCallTimers: this.throttledCallTimers,
     });
 
-    if (!services) {
+    if (!built) {
       return [];
     }
+    const { services } = built;
 
     // accessory information service
     services.push(this.makeAccessoryInformationService());
